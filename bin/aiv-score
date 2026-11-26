@@ -1,8 +1,13 @@
 #!/usr/bin/env bash
-# aiv-score — synthesise the score
+# aiv-score — synthesise the score for this project.
+# The composition is data: build.conf names it with score_gen=, so each episode gets
+# its own music while one command drives them all.
 set -euo pipefail
 AIV_REPO="${AIV_REPO:-$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)}"
 export AIV_REPO
 . "$AIV_REPO/lib/common.sh"
 aiv_load_project
-aiv_exec "make_score.py" "$@"
+SG="$(aiv_conf score_gen)"
+[ -n "$SG" ] || aiv_die "build.conf has no score_gen= — name the composition, e.g. scene/scores/morning.py"
+[ -e "$AIV_REPO/$SG" ] || aiv_die "score_gen points at a missing file: $SG"
+exec "$AIV_PY" "$AIV_REPO/$SG" "$@"

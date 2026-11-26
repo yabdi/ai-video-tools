@@ -11,7 +11,7 @@ thumbnail plus the title, so the preview *is* the poster, then sizes the file ju
 WhatsApp's ~16 MB media limit so its own re-encode does less damage. Cover art is still
 attached (stream 2) for players and file managers that do read it.
 
-Output: whatsapp/most-mornings-episode-3-<cut>-whatsapp.mp4
+Output: whatsapp/most-mornings-episode-<n>-<cut>-whatsapp.mp4  (n from build.conf)
 """
 from __future__ import annotations
 
@@ -21,6 +21,9 @@ import subprocess
 import sys
 
 from PIL import Image, ImageDraw, ImageEnhance, ImageFont
+# build.conf lives in the project folder (the prelude cd's there); aivconf is in lib/
+sys.path.insert(0, os.path.join(os.environ.get("AIV_REPO", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")), "lib"))
+from aivconf import conf  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 W, H = 1280, 720
@@ -51,7 +54,8 @@ def card(thumb: str, out: str) -> None:
     f1 = ImageFont.truetype(SERIF_B, 62)
     f2 = ImageFont.truetype(SERIF, 27)
     draw = ImageDraw.Draw(im)
-    t1, t2 = "MOST MORNINGS", "E P I S O D E  3"
+    ep = conf("episode")
+    t1, t2 = "MOST MORNINGS", f"E P I S O D E  {ep}"
     w1 = draw.textbbox((0, 0), t1, font=f1)[2]
     w2 = draw.textbbox((0, 0), t2, font=f2)[2]
     draw.text(((W - w1) // 2, 516), t1, font=f1, fill=(255, 255, 255))
@@ -87,7 +91,7 @@ def main() -> None:
     card_mp4 = os.path.join(out_dir, "card.mp4")
     src = os.path.join(out_dir, "source.mp4")
     enc = os.path.join(out_dir, "encoded.mp4")
-    dst = os.path.join(out_dir, f"most-mornings-episode-3-{cut}-whatsapp.mp4")
+    dst = os.path.join(out_dir, f"most-mornings-episode-{conf('episode')}-{cut}-whatsapp.mp4")
     log = "/tmp/whatsapp-2pass"
 
     os.chdir(HERE)

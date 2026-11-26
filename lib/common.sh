@@ -69,10 +69,30 @@ aiv_load_project() {
 aiv_exec() {
   local name="$1"; shift
   local target="$AIV_TOOLS/$name"
+  # shared scripts (levels.py, analyze_audio.py) live in scene/ and serve every lane
+  [ -e "$target" ] || target="$AIV_REPO/scene/$name"
   [ -e "$target" ] ||
     aiv_die "profile '$AIV_PROFILE' has no '$name' — that command does not apply to this project"
   case "$name" in
     *.py) exec "$AIV_PY" "$target" "$@" ;;
     *)    exec "$target" "$@" ;;
   esac
+}
+
+# aiv_conf <key> [default] — read `key=value` from the project's build.conf, so one
+# implementation serves every episode and only the numbers differ.
+aiv_conf() {
+  local key="$1" def="${2:-}" v
+  v="$(awk -F'=' -v k="$key" '$1==k{sub(/^[^=]*=/,""); print; exit}' \
+        "$AIV_DIR/build.conf" 2>/dev/null)"
+  printf '%s' "${v:-$def}"
+}
+
+# aiv_gain <beat> — the per-beat static gain from gains.tsv (default 0dB). The table
+# is data, not code: aiv-levels --write regenerates it after a re-take.
+aiv_gain() {
+  local key="$1" g
+  g="$(awk -F'\t' -v k="$key" '$1==k{print $2; found=1; exit} END{if(!found) print ""}' \
+        "$AIV_DIR/gains.tsv" 2>/dev/null)"
+  printf '%s' "${g:-0dB}"
 }

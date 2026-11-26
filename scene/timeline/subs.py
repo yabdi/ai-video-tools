@@ -11,7 +11,7 @@ moments.
     python3 subs.py --lang cn              # Mandarin cut -> .zh.srt + .en.srt
     python3 subs.py --lang cn --offset 3   # the titled masters (3 s card first)
 
-Writes subtitles/most-mornings-episode-3-<cut>.<lang>.srt
+Writes subtitles/most-mornings-episode-<n>-<cut>.<lang>.srt  (n from build.conf)
 """
 import argparse
 import json
@@ -21,6 +21,9 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from mkprompts_cn import LINES as ZH  # noqa: E402
+# build.conf lives in the project folder (the prelude cd's there); aivconf is in lib/
+sys.path.insert(0, os.path.join(os.environ.get("AIV_REPO", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")), "lib"))
+from aivconf import conf  # noqa: E402
 
 QUOTE = re.compile(r"[\"「](.+?)[\"」]")
 
@@ -121,7 +124,7 @@ def main():
         rs = [(a + args.offset, b + args.offset, o, e) for a, b, o, e in rs]
 
     os.makedirs("subtitles", exist_ok=True)
-    stem = f"subtitles/most-mornings-episode-3-{cut}"
+    stem = f"subtitles/most-mornings-episode-{conf('episode')}-{cut}"
     if cut == "cn":
         n1 = write(stem + ".zh.srt", rs, 0)
         n2 = write(stem + ".en.srt", rs, 1)

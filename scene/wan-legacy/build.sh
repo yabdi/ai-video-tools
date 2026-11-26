@@ -20,7 +20,7 @@ case "$cut" in
       out=final-cn.mp4   segs=segments-cn   asm=assembled-cn.mp4 ;;
   ko) shots=shots-ko.txt mix=mix-ko.txt    voice=voice-woman-ko.mp4 score=noir_score.wav
       out=final-ko.mp4   segs=segments-ko   asm=assembled-ko.mp4 ;;
-  *)  echo "usage: $0 [en|cn|ko]" >&2; exit 2 ;;
+  *)  echo "usage: aiv-build [en|cn|ko]" >&2; exit 2 ;;
 esac
 for f in "$shots" "$mix" "$voice" "$score"; do
   [ -f "$f" ] || { echo "missing: $f" >&2; exit 1; }

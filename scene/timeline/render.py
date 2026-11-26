@@ -26,6 +26,9 @@ import sys
 import time
 import urllib.error
 import urllib.request
+# the reference plates are per episode (build.conf ref_sal / ref_mina)
+sys.path.insert(0, os.path.join(os.environ.get("AIV_REPO", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")), "lib"))
+from aivconf import conf  # noqa: E402
 
 BASE = "https://api.venice.ai/api/v1"
 SCENE = os.path.dirname(os.path.abspath(__file__))
@@ -117,14 +120,15 @@ def main() -> None:
     }
     if not args.no_refs:
         if args.refs:
-            table = {"sal": ("Sal", "samples/sal_flat.jpg"),
-                     "mina": ("Mina", "samples/mina_flat.jpg")}
+            table = {"sal": ("Sal", conf("ref_sal", "samples/sal_flat.jpg")),
+                     "mina": ("Mina", conf("ref_mina", "samples/mina_flat.jpg"))}
             refs = []
             for name in [x.strip() for x in args.refs.split(",") if x.strip()]:
                 refs.append(table.get(name, (name, f"samples/{name}_ref.jpg")))
         else:
-            refs = [("Sal", "samples/sal_flat.jpg"), ("Mina", "samples/mina_flat.jpg"),
-                    ("Park", f"samples/{args.loc}_ref.jpg")]
+            refs = [("Sal", conf("ref_sal", "samples/sal_flat.jpg")),
+                    ("Mina", conf("ref_mina", "samples/mina_flat.jpg")),
+                    ("Plate", f"samples/{args.loc}_ref.jpg")]
         payload["image_references"] = [
             {"image_url": b64(os.path.join(SCENE, p)), "type": "subject", "ref_name": n}
             for n, p in refs]

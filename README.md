@@ -4,114 +4,112 @@ Every script that generates, builders, mixes, captions and quality-checks the
 **"Most Mornings"** AI-video series — kept apart from the footage.
 
 The tools live here. The **footage, prompts, scores and cuts** live in the working
-tree `~/my-ai-video` (clips, `final.mp4`, masters, `Film/`). This repo is versioned;
-the working tree is data and is not.
+tree `~/my-ai-video`. This repo is versioned; the working tree is data.
 
 ## Install
 
 ```bash
 ./install.sh          # links the aiv-* commands into ~/.local/bin
-aiv-info              # from inside a project folder: what profile am I in?
+aiv-info              # from inside a project folder: what lane am I in?
 ```
 
-The commands are symlinks to `bin/`, so editing a script here takes effect
-immediately — there is nothing to rebuild.
+## Lanes, not one script per episode
+
+Six episodes used to carry six copies of the same pipeline. There are now three
+implementations, and everything that differed between episodes is **data in the
+project folder**:
+
+| Lane | Used by | Pipeline |
+|---|---|---|
+| `scene/grid` | scenes 3, 4, 5 | every shot exactly `shot_len` (5 s), so the boundaries ARE the segments |
+| `scene/timeline` | scenes 6, 7 | beats cut to speech; lengths come from `beats.tsv` |
+| `scene/wan-legacy` | scene 2 | the alley: direct concat, separate voice track, 3 cuts |
+
+Shared by all lanes: `scene/levels.py` (the gain table) and `scene/scores/` (one file
+per score, chosen per episode — `alley`, `noir`, `morning`, `episode`).
+
+### What lives where
+
+| | Code (this repo) | Data (`~/my-ai-video/<episode>`) |
+|---|---|---|
+| which lane | — | `.aiv` → `scene/grid`, `scene/timeline`, … |
+| numbers | — | `build.conf` — `shot_len`, `score`, `room`, `episode`, `target`, `cap`, `score_gen`, `ref_sal`, `ref_mina` |
+| per-beat gain | `aiv-levels` | `gains.tsv` (key, gain, the measured line) |
+| segment labels | — | `names.txt` (grid lane) |
+| shot references | `aiv-render` | `refs.tsv` (shot → images in Image-N order) |
+| graphs | — | `shots*.txt`, `mix-*.txt`, `beats*.tsv` |
+| score composition | `scene/scores/*.py` | selected by `build.conf` `score_gen=` |
+
+So a re-take changes `gains.tsv` (via `aiv-levels --write`), never a script; a new
+episode is a new `build.conf` plus its shot lists and audio.
 
 ## The `.aiv` contract
 
-A project folder holds the data and a one-line `.aiv` file naming the script set
-that operates on it:
+A project folder holds the data and a one-line `.aiv` naming the lane:
 
 ```
 $ cat ~/my-ai-video/"scene 7"/.aiv
-scene/scene-7
+scene/timeline
 ```
 
-Every `aiv-*` command reads that file, exports `AIV_TOOLS` as the script set, and
-**cd's into the data folder before doing anything**. That is the whole trick: the
-scripts were always written against CWD-relative paths (`clips/`, `beats.tsv`,
-`final.mp4`), so moving them out of the working tree changed no path logic inside
-them.
+Every command reads it, exports `AIV_TOOLS` as the lane directory, and **cd's into the
+data folder before doing anything**. That is why moving the scripts out of the working
+tree changed no path logic inside them.
 
 | Data folder | `.aiv` |
 |---|---|
-| `~/my-ai-video/scene 2` … `scene 7` | `scene/scene-2` … `scene/scene-7` |
-| `~/my-ai-video/Film/06_assembly` | `film` |
-| `~/my-ai-video/adult/scene-01` | `adult/scene-01` |
-| `~/my-ai-video/adult/train` | `adult/train` |
+| `scene 2` | `scene/wan-legacy` |
+| `scene 3`, `scene 4`, `scene 5` | `scene/grid` |
+| `scene 6`, `scene 7` | `scene/timeline` |
+| `Film/06_assembly` | `film` |
+| `adult/scene-01`, `adult/train` | `adult/scene-01`, `adult/train` |
 
-Run a command from inside the project folder. To point at one from elsewhere:
-
-```bash
-AIV_DIR=~/my-ai-video/"scene 7" aiv-build cn
-```
+Run a command from inside the project folder, or point one at it:
+`AIV_DIR=~/my-ai-video/"scene 7" aiv-build cn`.
 
 ## Commands
 
-### Per episode (`scene/scene-N/`)
-
-These operate on the scene in the current directory.
+### Per episode — run from the episode folder
 
 | Command | Does |
 |---|---|
 | `aiv-build [en\|cn\|ko]` | concat → mix → `final.mp4` + `segments/` |
-| `aiv-render <shot> [en\|cn\|ko]` | render one beat (Wan lane, scenes 2–5) |
-| `aiv-render` / `aiv-render-cn` | render every missing beat (Venice lane, scenes 6–7) |
+| `aiv-render <shot> [en\|cn\|ko]` | render one beat from `refs.tsv` (grid lane) |
+| `aiv-render` / `aiv-render-cn` | render every missing beat (timeline lane, Venice) |
 | `aiv-resume-cn` | resume an interrupted Mandarin render |
-| `aiv-levels [--write]` | measure per-take gain; `--write` updates `build.sh` |
+| `aiv-levels [--write]` | measure per-take gain; `--write` regenerates `gains.tsv` |
 | `aiv-mix`, `aiv-mix-ko` | rebuild the duck mix graph from measured line windows |
-| `aiv-score`, `aiv-room` | synthesise the score / build the room-tone bed |
+| `aiv-score` | synthesise the score named by `build.conf` |
+| `aiv-room` | build the room-tone bed |
 | `aiv-analyze <clip>` | measure a clip's audio |
-| `aiv-timeline` | cut beats to speech → `beats.tsv` (non-grid scenes) |
+| `aiv-timeline` | cut beats to speech → `beats.tsv` |
 | `aiv-subs` | both caption tracks from word timings |
-| `aiv-title [en\|cn]` | wrap a cut in its episode card |
+| `aiv-title [en\|cn]` | wrap a cut in its episode card (`episode=` numbers it) |
 | `aiv-prompts`, `aiv-prompts-cn` | regenerate the prompt files for every beat |
 | `aiv-whatsapp` | the WhatsApp share copy |
 | `aiv-verify` | probe → decode → loudness → frame sheet → ASR |
 | `aiv-qa [cut\|take <clip>\|free]` | continuity gate before publishing |
 
-A command that a given episode does not have says so plainly — `scene 2` has no
-`levels.py`, `scene 6` has no `mkmix.py`.
+A command a given episode does not have says so plainly — `scene 2` has no gain table
+and no `levels.py`; the timeline lane has no `mkmix.py`.
 
-### The film (`film/`)
+### The film (`film/`) — run from `Film/06_assembly`
 
-Run from `~/my-ai-video/Film/06_assembly`.
+`aiv-film [en|cn|ko]` (the four-movement join) · `aiv-film-credits` (title + THE END) ·
+`aiv-subs-full` (full English captions) · `aiv-subs-cn` · `aiv-film-burn` ·
+`aiv-film-verify` · `aiv-film-v1` (the older 90 s builder).
 
-| Command | Does |
-|---|---|
-| `aiv-film [en\|cn\|ko]` | join the four movements into the film |
-| `aiv-film-credits [en\|cn\|ko]` | add the 3 s title + "THE END" card |
-| `aiv-subs-full` | the full-length English caption track |
-| `aiv-subs-cn` | the Mandarin caption track |
-| `aiv-film-subs-v1` | the older 90 s caption builder |
-| `aiv-film-burn` | burn subtitles into a cut |
-| `aiv-film-verify` | verify the assembled film |
-| `aiv-film-v1` | the older 90 s builder (kept for reference) |
+### Generation, chaining, QA (`tools/`)
 
-### Generation, chaining and QA (`tools/`)
-
-| Command | Does |
-|---|---|
-| `aiv-generate` | one clip with Wan 3.0 / QwenCloud |
-| `aiv-face` | one face clip with Gemini |
-| `aiv-ref` | edit a reference image — identity, expression, wardrobe |
-| `aiv-local` | local LTX-Video fallback (**different venv**, see below) |
-| `aiv-legacy` | the original single-shot generator |
-| `aiv-chain` | frame-locked re-chain, Venice lane |
-| `aiv-chain-diner`, `aiv-chain-scene5` | frame-locked re-chains, Wan lane |
-| `aiv-qa-tool` | the QA gate with an explicit `--scene` |
-| `aiv-dataset` | build the LoRA face datasets |
-
-The chain scripts run from the **working tree root**, not a scene:
-
-```bash
-cd ~/my-ai-video && aiv-chain-diner
-```
+`aiv-generate` (Wan/QwenCloud) · `aiv-face` (Gemini) · `aiv-ref` (reference edits) ·
+`aiv-local` (LTX fallback, **different venv**) · `aiv-legacy` · `aiv-chain` ·
+`aiv-chain-diner` · `aiv-chain-scene5` (run these two from the working-tree root) ·
+`aiv-qa-tool` · `aiv-dataset`.
 
 ### The adult branch (`adult/`)
 
-`aiv-adult-build` (from `adult/scene-01`), `aiv-train`, `aiv-train-eval`,
-`aiv-train-bootstrap` (from `adult/train`; these three run on the pod).
+`aiv-adult-build` (from `adult/scene-01`) · `aiv-train`, `aiv-train-eval`,
+`aiv-train-bootstrap` (from `adult/train`; these run on the pod).
 
 ## Interpreters
 
@@ -121,35 +119,35 @@ cd ~/my-ai-video && aiv-chain-diner
 | `aiv-local` | `~/.venvs/video` — torch + diffusers (`AIV_LOCAL_PY` overrides) |
 | `aiv-verify`, ASR passes | the global `asr` command in `~/.local/bin` |
 
-`AIV_PY` overrides the repo interpreter if you need to.
-
 ## Layout
 
 ```
 bin/            the aiv-* commands (installed as symlinks)
-lib/common.sh   the prelude: repo, python, profile, cd into the data folder
+lib/common.sh   the prelude: repo, python, lane, cd into the data folder
+lib/aivconf.py  the one reader for build.conf, shared by the python builders
 tools/          generation, chaining, QA gate, dataset builder
 scene/
-  scene-2/ …    one tuned script set per episode — they are NOT one generic script:
-  scene-7/      each carries that episode's per-beat gain table, beat names and
-                prompt logic, which is why they are kept side by side
+  grid/         fixed-grid pipeline (3, 4, 5): build, render, levels, mix, verify
+  timeline/     beats-to-speech pipeline (6, 7): build, render, subs, title, qa
+  wan-legacy/   scene 2's original pipeline
+  levels.py     the gain table, shared by every lane
+  scores/       one score composition per album of episodes
 film/           the four-movement join, credits, captions
 adult/          LoRA branch: dataset, training, scene-01
-archive/        the superseded renderers kept for reference
 ```
 
-Why per-episode copies instead of one parameterised script: `build.sh` contains a
-per-beat gain table that `aiv-levels --write` rewrites in place, and the render
-scripts differ by generation (Wan for scenes 2–5, Venice/MiniMax for 6–7). Sharing
-where they were genuinely identical (`analyze_audio.py`, `verify.sh` for 3–5) would
-be a worthwhile follow-up; it was not done at the move, because the priority was
-that a rebuild reproduces the published cut exactly.
+## Verified
 
-## Verified at the move
+The refactor was proved, not asserted: **all 14 cuts** (6 episodes × en/cn, plus
+scene 2's ko and scene 3's ko) were rebuilt through the new lanes and compared
+byte-for-byte with the published `final*.mp4`.
 
-`aiv-build` in the moved toolchain rebuilds scene 7's English cut **byte-identical
-to the published file** (`md5 669e83da…`, 202 340 ms, 75 919 396 bytes), and all
-190 source clips still decode.
+## Adding an episode
+
+1. `mkdir ~/my-ai-video/"scene 8"`, write its `.aiv` (`scene/grid` or `scene/timeline`).
+2. Add `build.conf` with its numbers, `shots.txt` + `prompts/en/`, `clips/`.
+3. `aiv-mix` (or write `mix-*.txt`), `aiv-levels --write`, then `aiv-build`.
+4. Timeline episodes also need `aiv-timeline` first; grid episodes need `names.txt`.
 
 ## Credentials
 

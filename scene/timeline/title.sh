@@ -13,11 +13,13 @@ set -euo pipefail
 AIV_REPO="${AIV_REPO:-$(d=$(dirname "$(readlink -f "${BASH_SOURCE[0]}")"); while [ "$d" != / ] && [ ! -f "$d/lib/common.sh" ]; do d=$(dirname "$d"); done; echo "$d")}"
 . "$AIV_REPO/lib/common.sh"
 aiv_load_project
+EP="$(aiv_conf episode)"
+[ -n "$EP" ] || { echo "build.conf has no episode= — nothing to number the card with" >&2; exit 1; }
 
 cut="${1:-en}"
 case "$cut" in
-  en) src=final.mp4;    out=most-mornings-episode-3-en.mp4 ;;
-  cn) src=final-cn.mp4; out=most-mornings-episode-3-cn.mp4 ;;
+  en) src=final.mp4;    out=most-mornings-episode-$EP-en.mp4 ;;
+  cn) src=final-cn.mp4; out=most-mornings-episode-$EP-cn.mp4 ;;
   *)  echo "usage: $0 [en|cn]" >&2; exit 2 ;;
 esac
 [ -f "$src" ] || { echo "missing $src" >&2; exit 1; }
@@ -31,7 +33,7 @@ mkdir -p "$TMP"
 ffmpeg -v error -y -f lavfi -i "color=c=black:s=1280x720:r=30:d=3" \
   -vf "drawtext=fontfile=$SERIF_B:text='MOST MORNINGS':fontsize=76:fontcolor=white:x=(w-text_w)/2:y=290,\
 drawbox=x=560:y=392:w=160:h=1:color=white@0.55:t=fill,\
-drawtext=fontfile=$SERIF:text='E P I S O D E  3':fontsize=34:fontcolor=white@0.92:x=(w-text_w)/2:y=420,\
+drawtext=fontfile=$SERIF:text='E P I S O D E  $EP':fontsize=34:fontcolor=white@0.92:x=(w-text_w)/2:y=420,\
 fade=t=in:st=0:d=0.6,fade=t=out:st=2.4:d=0.6" \
   -c:v libx264 -crf 17 -preset veryfast -pix_fmt yuv420p -t 3 "$TMP/card-v.mp4"
 
@@ -68,4 +70,4 @@ printf "file '%s'\nfile '%s'\nfile '%s'\n" "w-card.mp4" "w-film.mp4" "end-v.mp4"
 ffmpeg -v error -y -f concat -safe 0 -i "$TMP/list.txt" -c copy "$out"
 
 ffprobe -v error -show_entries format=duration,size -of default=nw=1 "$out"
-echo "episode master: $out  (title: Most Mornings - Episode 3, $cut)"
+echo "episode master: $out  (title: Most Mornings - Episode $EP, $cut)"
