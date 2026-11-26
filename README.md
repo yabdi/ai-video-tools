@@ -83,6 +83,7 @@ Run from `~/my-ai-video/Film/06_assembly`.
 | `aiv-film-credits [en\|cn\|ko]` | add the 3 s title + "THE END" card |
 | `aiv-subs-full` | the full-length English caption track |
 | `aiv-subs-cn` | the Mandarin caption track |
+| `aiv-film-subs-v1` | the older 90 s caption builder |
 | `aiv-film-burn` | burn subtitles into a cut |
 | `aiv-film-verify` | verify the assembled film |
 | `aiv-film-v1` | the older 90 s builder (kept for reference) |
