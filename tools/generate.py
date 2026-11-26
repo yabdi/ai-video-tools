@@ -2,9 +2,9 @@
 """Generate a video with QwenCloud (Wan 3.0 / Wan 2.6) as a comparison to Gemini Omni.
 
 Usage:
-    python make_video_qwen.py --image selfie.jpg --prompt "..." --duration 20 --out q.mp4
-    python make_video_qwen.py --prompt "a kitten on a rooftop" --duration 5 --out t2v.mp4
-    python make_video_qwen.py --image selfie.jpg --prompt-file p.txt --task r2v
+    aiv-generate --image selfie.jpg --prompt "..." --duration 20 --out q.mp4
+    aiv-generate --prompt "a kitten on a rooftop" --duration 5 --out t2v.mp4
+    aiv-generate --image selfie.jpg --prompt-file p.txt --task r2v
 
 The API is DashScope-style: POST an async task, poll GET /tasks/{id}, download the
 mp4 from output.video_url. The key lives in ~/.config/qwencloud/token; it is never

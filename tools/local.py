@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Local text-to-video generator (LTX-Video 0.9.5) for my-ai-video.
 
-Companion to make_video_qwen.py: re-renders a beat *on this laptop* (GTX 1660 Ti,
+Companion to aiv-generate: re-renders a beat *on this laptop* (GTX 1660 Ti,
 6 GB) instead of the cloud. The cloud Wan 3.0 / QwenCloud path remains the tool
 for the film's final 720p look; this is the local fallback for quick drafts and
 re-shoots when the cloud is unavailable.

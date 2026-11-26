@@ -2,9 +2,9 @@
 """Edit a reference photo with Gemini image models (REST, no SDK needed).
 
 Usage:
-    python edit_reference.py --image in.jpg --prompt "..." --out out.jpg \
+    aiv-ref --image in.jpg --prompt "..." --out out.jpg \
         [--model gemini-3-pro-image] [--aspect 16:9]
-    python edit_reference.py --prompt "..." --out new.jpg --aspect 16:9   # text-to-image
+    aiv-ref --prompt "..." --out new.jpg --aspect 16:9   # text-to-image
 
 The key is ~/.config/gemini/token (or GEMINI_API_KEY). Writes the first image part
 returned to --out and prints the model's text, if any.

@@ -6,8 +6,8 @@ a translated cut needs no new timing pass: read the English credits-cut SRT, kee
 cue number and timecode exactly, and swap the text. Re-ASR-ing would invent new
 boundaries for no gain and would have to be re-checked at every cut.
 
-    ../../.venv/bin/python subs-cn.py           # -> ../08_deliverables/subtitles/most-mornings-credits-cn.srt
-    ../../.venv/bin/python subs-cn.py --check   # verify the table still matches the English file
+    aiv-subs-cn           # -> ../08_deliverables/subtitles/most-mornings-credits-cn.srt
+    aiv-subs-cn --check   # verify the table still matches the English file
 
 The source is `most-mornings-credits-en.srt` (35 cues, +3 s for the cards). If the
 English track is rebuilt, re-run this: the cue count assert is what catches a drift.

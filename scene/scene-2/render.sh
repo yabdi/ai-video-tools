@@ -62,6 +62,6 @@ esac
 
 mkdir -p clips logs
 args=(); for i in "${imgs[@]}"; do args+=(--image "$i"); done
-PYTHONUNBUFFERED=1 ../.venv/bin/python ../make_video_qwen.py "${args[@]}" \
+PYTHONUNBUFFERED=1 "$AIV_PY" "$AIV_REPO/tools/generate.py" "${args[@]}" \
   --prompt-file "$prompt" --duration "$dur" --resolution 720P --ratio "$ratio" \
   --out "$out" 2>&1 | tee "logs/render-$(basename "$out" .mp4).log"

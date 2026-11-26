@@ -2,9 +2,9 @@
 """Generate a short video that keeps YOUR face, using Gemini Omni 1.2 Flash.
 
 Usage:
-    python make_video_face.py me.jpg
-    python make_video_face.py me1.jpg,me2.jpg,me3.jpg --prompt "..." --duration 5s
-    python make_video_face.py me.jpg --task image_to_video      # animate the photo itself
+    aiv-face me.jpg
+    aiv-face me1.jpg,me2.jpg,me3.jpg --prompt "..." --duration 5s
+    aiv-face me.jpg --task image_to_video      # animate the photo itself
 
 The photo(s) are sent as reference images; the model re-renders the same person
 in a new scene. Use 1-5 photos, ideally front-facing, well lit, different angles.
