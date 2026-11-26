@@ -1,0 +1,17 @@
+# Direct dependencies for the my-ai-video scripts — floors, not pins.
+# This is deliberately NOT a `pip freeze`: it names only what the code imports
+# (plus Pillow, installed on purpose for image work) and lets pip resolve the
+# transitive tree itself. Do not add the transitive packages here.
+#
+#   .venv/bin/python -m pip install -r requirements.txt
+#
+# For an exact replica of a working environment, `pip freeze` into a separate
+# lock file instead of widening this one.
+#
+# make_video_local.py (the local LTX-Video fallback) does NOT use this .venv — it
+# runs in ~/.venvs/video (torch cu126 + diffusers + transformers + bitsandbytes).
+# Do not add those here; see AGENTS.md / the ai-video skill.
+
+google-genai>=3.3.0   # make_video.py, make_video_face.py (from google import genai)
+numpy>=2.5.4          # scene */analyze_audio.py, make_score.py, levels.py, mkmix.py
+Pillow>=13.0.0        # image work; no script imports it yet

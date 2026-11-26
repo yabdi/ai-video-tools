@@ -1,0 +1,187 @@
+#!/usr/bin/env python3
+"""Generate a video with QwenCloud (Wan 3.0 / Wan 2.6) as a comparison to Gemini Omni.
+
+Usage:
+    python make_video_qwen.py --image selfie.jpg --prompt "..." --duration 20 --out q.mp4
+    python make_video_qwen.py --prompt "a kitten on a rooftop" --duration 5 --out t2v.mp4
+    python make_video_qwen.py --image selfie.jpg --prompt-file p.txt --task r2v
+
+The API is DashScope-style: POST an async task, poll GET /tasks/{id}, download the
+mp4 from output.video_url. The key lives in ~/.config/qwencloud/token; it is never
+printed.
+"""
+
+import argparse
+import base64
+import json
+import mimetypes
+import os
+import sys
+import time
+import urllib.request
+
+BASE = "https://ap-southeast-1.maas.qwencloudapi.com/api/v1"
+CREATE = BASE + "/services/aigc/video-generation/video-synthesis"
+TASK = BASE + "/tasks/"
+
+
+def token() -> str:
+    tok = os.environ.get("DASHSCOPE_API_KEY") or os.environ.get("QWENCLOUD_TOKEN")
+    if not tok:
+        path = os.path.expanduser("~/.config/qwencloud/token")
+        if os.path.exists(path):
+            with open(path) as f:
+                tok = f.read().strip()
+    if not tok:
+        sys.exit("Error: no QwenCloud token (env DASHSCOPE_API_KEY or ~/.config/qwencloud/token)")
+    return tok
+
+
+RETRY_STATUS = {408, 425, 429, 500, 502, 503, 504}
+RETRIES = 3  # set from --retries in main()
+
+
+def _call(url: str, payload: dict | None, label: str, timeout: int) -> dict:
+    """One API round trip, retried on throttling / 5xx / network blips.
+
+    A task that is already running costs a generation; a transient 503 on a
+    poll should not throw that away.
+    """
+    data = json.dumps(payload).encode() if payload is not None else None
+    headers = {"Authorization": "Bearer " + token()}
+    if payload is not None:
+        headers["Content-Type"] = "application/json"
+        headers["X-DashScope-Async"] = "enable"
+    for attempt in range(1, RETRIES + 1):
+        req = urllib.request.Request(url, data=data, headers=headers,
+                                     method="POST" if data is not None else "GET")
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                return json.loads(r.read())
+        except urllib.error.HTTPError as e:
+            body = e.read().decode(errors="replace")
+            if e.code in RETRY_STATUS and attempt < RETRIES:
+                wait = 4 * attempt
+                print(f"  [{label}] HTTP {e.code}, retry {attempt}/{RETRIES - 1} in {wait}s")
+                time.sleep(wait)
+                continue
+            sys.exit(f"Error {e.code} {label}: {body[:800]}")
+        except (urllib.error.URLError, TimeoutError) as e:
+            if attempt < RETRIES:
+                wait = 4 * attempt
+                print(f"  [{label}] network error ({e}), retry {attempt}/{RETRIES - 1} in {wait}s")
+                time.sleep(wait)
+                continue
+            sys.exit(f"Network error {label}: {e}")
+
+
+def post(url: str, payload: dict) -> dict:
+    return _call(url, payload, "submitting task", timeout=120)
+
+
+def get(url: str) -> dict:
+    return _call(url, None, "polling", timeout=60)
+
+
+def data_url(path: str) -> str:
+    mime = mimetypes.guess_type(path)[0] or "image/jpeg"
+    with open(path, "rb") as f:
+        b64 = base64.b64encode(f.read()).decode()
+    return f"data:{mime};base64,{b64}"
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--image", action="append", default=None,
+                    help="reference image as base64 (no public URL needed); repeat for Image 2..n "
+                         "(order in --image flags = order in input.media = 'Image N' in the prompt)")
+    ap.add_argument("--media-type", default="reference_image",
+                    choices=["reference_image", "first_frame", "last_frame"])
+    ap.add_argument("--prompt", default=None)
+    ap.add_argument("--prompt-file", default=None)
+    ap.add_argument("--model", default="wan3.0-video")
+    ap.add_argument("--duration", type=int, default=5, help="2-30 seconds, or -1 for smart")
+    ap.add_argument("--resolution", default="720P", choices=["480P", "720P", "1080P"])
+    ap.add_argument("--ratio", default="16:9")
+    ap.add_argument("--audio", dest="audio", action="store_true", default=True)
+    ap.add_argument("--no-audio", dest="audio", action="store_false")
+    ap.add_argument("--prompt-extend", action="store_true", default=False,
+                    help="let an LLM rewrite the prompt (default off: keeps the prompt verbatim)")
+    ap.add_argument("--seed", type=int, default=None)
+    ap.add_argument("--out", default="qwen_clip.mp4")
+    ap.add_argument("--poll", type=int, default=15, help="seconds between status checks")
+    ap.add_argument("--retries", type=int, default=3,
+                    help="retry a throttled/5xx/network API call this many times (default 3)")
+    ap.add_argument("--dry-run", action="store_true", help="print the payload, send nothing")
+    args = ap.parse_args()
+    global RETRIES
+    RETRIES = max(1, args.retries)
+
+    prompt = args.prompt
+    if args.prompt_file:
+        with open(args.prompt_file) as f:
+            prompt = f.read().strip()
+    if not prompt:
+        sys.exit("Error: --prompt or --prompt-file is required")
+    for p in args.image or []:
+        if not os.path.exists(p):
+            sys.exit(f"Error: image not found: {p}")
+
+    payload = {
+        "model": args.model,
+        "input": {"prompt": prompt},
+        "parameters": {
+            "resolution": args.resolution,
+            "ratio": args.ratio,
+            "duration": args.duration,
+            "audio": args.audio,
+            "prompt_extend": args.prompt_extend,
+        },
+    }
+    if args.seed is not None:
+        payload["parameters"]["seed"] = args.seed
+    if args.image:
+        payload["input"]["media"] = [
+            {"type": args.media_type, "url": data_url(p)} for p in args.image
+        ]
+
+    if args.dry_run:
+        shown = dict(payload)
+        shown["input"] = {k: (v if k != "media" else
+                              [{"type": m["type"], "url": m["url"][:60] + "...(base64)"}
+                               for m in v]) for k, v in payload["input"].items()}
+        print(json.dumps(shown, indent=2)[:2000])
+        print(f"payload bytes: {len(json.dumps(payload))}")
+        return
+
+    t0 = time.time()
+    resp = post(CREATE, payload)
+    task_id = resp.get("output", {}).get("task_id")
+    if not task_id:
+        sys.exit(f"Error: no task_id in response: {json.dumps(resp)[:500]}")
+    print(f"task_id: {task_id}  (model {args.model}, {args.duration}s, {args.resolution}, {args.ratio})")
+
+    status = "PENDING"
+    while status in ("PENDING", "RUNNING"):
+        time.sleep(args.poll)
+        r = get(TASK + task_id)
+        out = r.get("output", {})
+        status = out.get("task_status", "UNKNOWN")
+        print(f"  [{time.time() - t0:6.1f}s] {status}"
+              + (f"  {out.get('message', '')}" if out.get("message") else ""))
+        if status == "SUCCEEDED":
+            url = out.get("video_url")
+            usage = r.get("usage", {})
+            with urllib.request.urlopen(url, timeout=300) as v, open(args.out, "wb") as f:
+                f.write(v.read())
+            print(f"usage: {json.dumps(usage)}")
+            print(f"wrote: {args.out}  ({time.time() - t0:.0f}s wall clock)")
+            return
+        if status in ("FAILED", "CANCELED", "UNKNOWN"):
+            sys.exit(f"Task {status}: {out.get('code')} - {out.get('message')}")
+
+    sys.exit(f"Unexpected final status: {status}")
+
+
+if __name__ == "__main__":
+    main()
