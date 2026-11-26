@@ -12,7 +12,7 @@ AIV_REPO="${AIV_REPO:-$(d=$(dirname "$(readlink -f "${BASH_SOURCE[0]}")"); while
 . "$AIV_REPO/lib/common.sh"
 aiv_load_project
 
-[ -f ../07_masters/take-her-home-ko.mp4 ] || { echo "missing ../07_masters/take-her-home-ko.mp4 — run "$AIV_TOOLS/build.sh" ko" >&2; exit 1; }
+[ -f ../07_masters/take-her-home-ko.mp4 ] || { echo "missing ../07_masters/take-her-home-ko.mp4 — run 'aiv-build ko' first" >&2; exit 1; }
 [ -f ../08_deliverables/subtitles/take-her-home-en.srt ] || { echo "missing ../08_deliverables/subtitles/take-her-home-en.srt — run subs.py" >&2; exit 1; }
 
 ffmpeg -v error -y -i ../07_masters/take-her-home-ko.mp4 \
