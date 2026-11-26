@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# aiv-chain — frame-locked re-chain on the Venice lane
+set -euo pipefail
+AIV_REPO="${AIV_REPO:-$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)}"
+export AIV_REPO
+. "$AIV_REPO/lib/common.sh"
+aiv_load_repo
+exec "$AIV_REPO/tools/chain-i2v.sh" "$@"

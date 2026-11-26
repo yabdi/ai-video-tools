@@ -8,9 +8,13 @@
 #   ./chain-diner.sh          # renders s8..s12 (scene 4) + s1..s7 (scene 5), ~40 min
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "$0")" && pwd)"
-VENV="$ROOT/.venv/bin/python"
-GEN="$ROOT/make_video_qwen.py"
+# --- ai-video-tools prelude: find the repo; the working tree is where we run -----
+AIV_REPO="${AIV_REPO:-$(d=$(dirname "$(readlink -f "${BASH_SOURCE[0]}")"); while [ "$d" != / ] && [ ! -f "$d/lib/common.sh" ]; do d=$(dirname "$d"); done; echo "$d")}"
+. "$AIV_REPO/lib/common.sh"
+aiv_load_repo
+ROOT="${AIV_DIR:-$PWD}"      # the working tree — run from ~/my-ai-video
+VENV="$AIV_PY"
+GEN="$AIV_REPO/tools/generate.py"
 PROMPTS="$ROOT/Film/06_assembly/chain-prompts"
 CHAIN="$ROOT/.chain"
 mkdir -p "$CHAIN"

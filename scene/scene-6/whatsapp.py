@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Build the WhatsApp delivery cut of an episode.
 
-    ../.venv/bin/python whatsapp.py --cut en
-    ../.venv/bin/python whatsapp.py --cut cn
+    aiv-whatsapp --cut en
+    aiv-whatsapp --cut cn
 
 WhatsApp does not read a video's embedded cover art — the preview it shows in the chat
 is the **first frame**. The episode master opens on a black title card, so sharing that

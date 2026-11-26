@@ -2,7 +2,10 @@
 # Verify every clip listed in shots.txt: probe, clean decode, loudness, a 0.25 s
 # frame sheet, and two ASR passes (VAD on and off — VAD drops screams/shouts).
 set -euo pipefail
-cd "$(dirname "$0")"
+# --- ai-video-tools prelude: find the repo, then work in the data folder ------
+AIV_REPO="${AIV_REPO:-$(d=$(dirname "$(readlink -f "${BASH_SOURCE[0]}")"); while [ "$d" != / ] && [ ! -f "$d/lib/common.sh" ]; do d=$(dirname "$d"); done; echo "$d")}"
+. "$AIV_REPO/lib/common.sh"
+aiv_load_project
 
 mkdir -p logs samples/frames
 : > logs/verify.txt

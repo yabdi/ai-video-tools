@@ -8,7 +8,10 @@
 #
 #   ./resume-cn.sh          # poll every 60 s for up to 90 min
 set -uo pipefail
-cd "$(dirname "$0")"
+# --- ai-video-tools prelude: find the repo, then work in the data folder ------
+AIV_REPO="${AIV_REPO:-$(d=$(dirname "$(readlink -f "${BASH_SOURCE[0]}")"); while [ "$d" != / ] && [ ! -f "$d/lib/common.sh" ]; do d=$(dirname "$d"); done; echo "$d")}"
+. "$AIV_REPO/lib/common.sh"
+aiv_load_project
 LOG=logs/resume-cn.log
 mkdir -p logs
 : > "$LOG"
@@ -25,9 +28,9 @@ for i in $(seq 1 90); do
   if [ "$(permitted)" = "yes" ]; then
     echo "key spendable at $(date -u +%H:%M:%S) — rendering the last 12 Mandarin takes" | tee -a "$LOG"
     rm -f clips/s22-radiator-cn.mp4 logs/asr-s22-radiator-cn.json
-    ./render-cn.sh >> "$LOG" 2>&1
+    "$AIV_TOOLS/render-cn.sh" >> "$LOG" 2>&1
     echo "render finished $(date -u +%H:%M:%S); building" | tee -a "$LOG"
-    ./build.sh cn >> "$LOG" 2>&1 && ./title.sh cn >> "$LOG" 2>&1
+    "$AIV_TOOLS/build.sh" cn >> "$LOG" 2>&1 && "$AIV_TOOLS/title.sh" cn >> "$LOG" 2>&1
     echo "RESUME COMPLETE — $(date -u +%H:%M:%S)" | tee -a "$LOG"
     exit 0
   fi

@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# aiv-local — local LTX-Video text-to-video fallback.
+# This is the one command that does NOT use the repo venv: it needs torch +
+# diffusers from ~/.venvs/video. Override with AIV_LOCAL_PY.
+set -euo pipefail
+AIV_REPO="${AIV_REPO:-$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)}"
+export AIV_REPO
+. "$AIV_REPO/lib/common.sh"
+aiv_load_repo
+PY_LOCAL="${AIV_LOCAL_PY:-$HOME/.venvs/video/bin/python}"
+[ -x "$PY_LOCAL" ] || aiv_die "needs ~/.venvs/video (torch + diffusers); set AIV_LOCAL_PY to point elsewhere"
+exec "$PY_LOCAL" "$AIV_REPO/tools/local.py" "$@"

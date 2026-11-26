@@ -13,7 +13,7 @@ Wardrobe: Mina is in the oatmeal sweater until beat 23; from beat 24 she is in t
 navy plush robe over a short black satin slip (carried over from the adult scene's
 opening wardrobe — the wardrobe only, nothing else from that scene).
 
-    ../.venv/bin/python mkprompts.py
+    aiv-prompts
 """
 import os
 

@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Join scene 2 (30 s) and scene 3 (60 s) into one 90 s film, one cut per language.
 #
-#   ./build.sh            English  -> ../07_masters/take-her-home-en.mp4,  ../07_masters/segments-en/
-#   ./build.sh cn         Mandarin -> ../07_masters/take-her-home-cn.mp4,  ../07_masters/segments-cn/
-#   ./build.sh ko         Korean   -> ../07_masters/take-her-home-ko.mp4,  ../07_masters/segments-ko/
+#   aiv-build            English  -> ../07_masters/take-her-home-en.mp4,  ../07_masters/segments-en/
+#   aiv-build cn         Mandarin -> ../07_masters/take-her-home-cn.mp4,  ../07_masters/segments-cn/
+#   aiv-build ko         Korean   -> ../07_masters/take-her-home-ko.mp4,  ../07_masters/segments-ko/
 #
 # Both scenes were shot as one continuous story: scene 3 picks up seconds after the
 # scene-2 hug. So the join is a hard cut at 30.000 s — no dissolve — and both parts
@@ -14,7 +14,10 @@
 # peak, then the review segments are cut at the REAL shot boundaries (7 scene-2
 # boundaries + 12 five-second scene-3 boundaries).
 set -euo pipefail
-cd "$(dirname "$0")"
+# --- ai-video-tools prelude: find the repo, then work in the data folder ------
+AIV_REPO="${AIV_REPO:-$(d=$(dirname "$(readlink -f "${BASH_SOURCE[0]}")"); while [ "$d" != / ] && [ ! -f "$d/lib/common.sh" ]; do d=$(dirname "$d"); done; echo "$d")}"
+. "$AIV_REPO/lib/common.sh"
+aiv_load_project
 
 cut="${1:-en}"
 case "$cut" in

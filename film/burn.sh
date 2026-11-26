@@ -1,15 +1,18 @@
 #!/usr/bin/env bash
 # Burn the English subtitles into the Korean cut.
 #
-#   ./burn.sh     ../07_masters/take-her-home-ko.mp4 + ../08_deliverables/subtitles/take-her-home-en.srt
+#   aiv-film-burn     ../07_masters/take-her-home-ko.mp4 + ../08_deliverables/subtitles/take-her-home-en.srt
 #                 -> ../07_masters/take-her-home-ko-en.mp4
 #
 # Re-encodes video only (CRF 18), audio is copied untouched, so the mix that was
 # verified stays byte-identical.
 set -euo pipefail
-cd "$(dirname "$0")"
+# --- ai-video-tools prelude: find the repo, then work in the data folder ------
+AIV_REPO="${AIV_REPO:-$(d=$(dirname "$(readlink -f "${BASH_SOURCE[0]}")"); while [ "$d" != / ] && [ ! -f "$d/lib/common.sh" ]; do d=$(dirname "$d"); done; echo "$d")}"
+. "$AIV_REPO/lib/common.sh"
+aiv_load_project
 
-[ -f ../07_masters/take-her-home-ko.mp4 ] || { echo "missing ../07_masters/take-her-home-ko.mp4 — run ./build.sh ko" >&2; exit 1; }
+[ -f ../07_masters/take-her-home-ko.mp4 ] || { echo "missing ../07_masters/take-her-home-ko.mp4 — run "$AIV_TOOLS/build.sh" ko" >&2; exit 1; }
 [ -f ../08_deliverables/subtitles/take-her-home-en.srt ] || { echo "missing ../08_deliverables/subtitles/take-her-home-en.srt — run subs.py" >&2; exit 1; }
 
 ffmpeg -v error -y -i ../07_masters/take-her-home-ko.mp4 \

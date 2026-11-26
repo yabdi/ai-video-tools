@@ -1,9 +1,12 @@
 #!/usr/bin/env bash
 # Join scene-01's shots with short crossfades and lay the score under them.
-#   ./build.sh [out.mp4]
+#   aiv-build [out.mp4]
 # Shots (a "-v2" re-shoot wins when present): s1 s2 s3 s3b s4
 set -euo pipefail
-cd "$(dirname "$0")"
+# --- ai-video-tools prelude: find the repo, then work in the data folder ------
+AIV_REPO="${AIV_REPO:-$(d=$(dirname "$(readlink -f "${BASH_SOURCE[0]}")"); while [ "$d" != / ] && [ ! -f "$d/lib/common.sh" ]; do d=$(dirname "$d"); done; echo "$d")}"
+. "$AIV_REPO/lib/common.sh"
+aiv_load_project
 
 OUT="${1:-scene-01.mp4}"
 FADE=0.4

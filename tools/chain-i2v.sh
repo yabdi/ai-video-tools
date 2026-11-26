@@ -23,7 +23,8 @@
 #     held, the fine detail is re-rendered through the VAE. Hence the default floor.
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "$0")" && pwd)"
+# The working tree, not the script location: run this from ~/my-ai-video.
+ROOT="${AIV_DIR:-$PWD}"
 BASE="https://api.venice.ai/api/v1"
 MODEL="minimax-h3-chili-image-to-video"
 WORK="$ROOT/.chain-i2v"

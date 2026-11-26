@@ -2,11 +2,14 @@
 # Render one 5 s shot of movement IV, "The Book", with the right references in the
 # right Image-N order.
 #
-#   ./render.sh s5-hug en          -> clips/s5-hug.mp4    (prompts/en/s5-hug.txt)
-#   ./render.sh s5-hug ko          -> clips/s5-hug-ko.mp4 (prompts/ko/s5-hug.txt)
-#   ./render.sh --check            # print the mapping, no calls
+#   aiv-render s5-hug en          -> clips/s5-hug.mp4    (prompts/en/s5-hug.txt)
+#   aiv-render s5-hug ko          -> clips/s5-hug-ko.mp4 (prompts/ko/s5-hug.txt)
+#   aiv-render --check            # print the mapping, no calls
 set -euo pipefail
-cd "$(dirname "$0")"
+# --- ai-video-tools prelude: find the repo, then work in the data folder ------
+AIV_REPO="${AIV_REPO:-$(d=$(dirname "$(readlink -f "${BASH_SOURCE[0]}")"); while [ "$d" != / ] && [ ! -f "$d/lib/common.sh" ]; do d=$(dirname "$d"); done; echo "$d")}"
+. "$AIV_REPO/lib/common.sh"
+aiv_load_project
 
 shot="${1:?shot name, e.g. s5-hug (or --check)}"
 lang="${2:-en}"

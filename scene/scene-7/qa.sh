@@ -1,12 +1,15 @@
 #!/usr/bin/env bash
 # Continuity QA for this scene. Two gates:
-#   ./qa.sh cut                  the assembled cut, before titling/publishing
-#   ./qa.sh take clips/sX.mp4 sX one fresh take, right after it renders
-#   ./qa.sh free                 lint + local CV only, no API call
+#   aiv-qa cut                  the assembled cut, before titling/publishing
+#   aiv-qa take clips/sX.mp4 sX one fresh take, right after it renders
+#   aiv-qa free                 lint + local CV only, no API call
 set -uo pipefail
-cd "$(dirname "$0")"
-PY=../.venv/bin/python
-QA=../qa.py
+# --- ai-video-tools prelude: find the repo, then work in the data folder ------
+AIV_REPO="${AIV_REPO:-$(d=$(dirname "$(readlink -f "${BASH_SOURCE[0]}")"); while [ "$d" != / ] && [ ! -f "$d/lib/common.sh" ]; do d=$(dirname "$d"); done; echo "$d")}"
+. "$AIV_REPO/lib/common.sh"
+aiv_load_project
+PY="$AIV_PY"
+QA="$AIV_REPO/tools/qa.py"
 case "${1:-cut}" in
   take) shift
         clip=${1:?usage: qa.sh take clips/<shot>.mp4 [shot]}

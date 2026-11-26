@@ -2,16 +2,19 @@
 # Render one 5 s shot of "Most Mornings" with the right references, in the right
 # Image-N order.
 #
-#   ./render.sh s8-ask en          -> clips/s8-ask.mp4     (prompts/en/s8-ask.txt)
-#   ./render.sh s8-ask cn          -> clips/s8-ask-cn.mp4  (prompts/cn/s8-ask.txt)
-#   ./render.sh s8-ask ko          -> clips/s8-ask-ko.mp4  (prompts/ko/s8-ask.txt)
-#   ./render.sh s8-ask en clips/s8-ask-v2.mp4              (custom output path)
+#   aiv-render s8-ask en          -> clips/s8-ask.mp4     (prompts/en/s8-ask.txt)
+#   aiv-render s8-ask cn          -> clips/s8-ask-cn.mp4  (prompts/cn/s8-ask.txt)
+#   aiv-render s8-ask ko          -> clips/s8-ask-ko.mp4  (prompts/ko/s8-ask.txt)
+#   aiv-render s8-ask en clips/s8-ask-v2.mp4              (custom output path)
 #
 # Wordless beats (s1-diner s2-page s3-enter s5-lid s6-sees) have no prompts/cn or
 # prompts/ko file and fall back to the English prompt, which is how the Mandarin and
 # Korean cuts share them.
 set -euo pipefail
-cd "$(dirname "$0")"
+# --- ai-video-tools prelude: find the repo, then work in the data folder ------
+AIV_REPO="${AIV_REPO:-$(d=$(dirname "$(readlink -f "${BASH_SOURCE[0]}")"); while [ "$d" != / ] && [ ! -f "$d/lib/common.sh" ]; do d=$(dirname "$d"); done; echo "$d")}"
+. "$AIV_REPO/lib/common.sh"
+aiv_load_project
 
 shot="${1:?shot name, e.g. s8-ask (or --check)}"
 lang="${2:-en}"

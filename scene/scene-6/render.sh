@@ -1,11 +1,14 @@
 #!/usr/bin/env bash
 # Render scene-6 beats. Usage:
-#   ./render.sh                 # every missing beat, 6 at a time
-#   ./render.sh s07-translate   # one beat
-#   ./render.sh --all           # re-render everything (overwrites)
+#   aiv-render                 # every missing beat, 6 at a time
+#   aiv-render s07-translate   # one beat
+#   aiv-render --all           # re-render everything (overwrites)
 set -uo pipefail
-cd "$(dirname "$0")"
-PY=../.venv/bin/python
+# --- ai-video-tools prelude: find the repo, then work in the data folder ------
+AIV_REPO="${AIV_REPO:-$(d=$(dirname "$(readlink -f "${BASH_SOURCE[0]}")"); while [ "$d" != / ] && [ ! -f "$d/lib/common.sh" ]; do d=$(dirname "$d"); done; echo "$d")}"
+. "$AIV_REPO/lib/common.sh"
+aiv_load_project
+PY="$AIV_PY"
 mkdir -p clips logs
 
 loc_for() { awk -F'\t' -v s="$1" '$1==s{print $2}' location.tsv; }
@@ -15,7 +18,7 @@ render_one() {
   loc=$(loc_for "$shot"); [ -z "$loc" ] && { echo "!! no location for $shot"; return 1; }
   out="clips/$shot.mp4"
   echo "=== $shot ($loc) $(date -u +%H:%M:%S) ==="
-  if $PY render.py --shot "$shot" --loc "$loc" --out "$out" >> "logs/$shot.log" 2>&1; then
+  if $PY "$AIV_TOOLS/render.py" --shot "$shot" --loc "$loc" --out "$out" >> "logs/$shot.log" 2>&1; then
     echo "ok   $shot"
   else
     echo "FAIL $shot"; tail -3 "logs/$shot.log"

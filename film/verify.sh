@@ -1,12 +1,15 @@
 #!/usr/bin/env bash
 # Verify a film cut before it is called done.
 #
-#   ./verify.sh [en|cn|ko|ko-en]     (default: ko-en)
+#   aiv-verify [en|cn|ko|ko-en]     (default: ko-en)
 #
 # probe -> decode -> loudness -> frame count -> 0.25 s sheet across the scene join ->
 # ASR pass in the cut's language. Writes logs/verify-<cut>.txt and frames/.
 set -euo pipefail
-cd "$(dirname "$0")"
+# --- ai-video-tools prelude: find the repo, then work in the data folder ------
+AIV_REPO="${AIV_REPO:-$(d=$(dirname "$(readlink -f "${BASH_SOURCE[0]}")"); while [ "$d" != / ] && [ ! -f "$d/lib/common.sh" ]; do d=$(dirname "$d"); done; echo "$d")}"
+. "$AIV_REPO/lib/common.sh"
+aiv_load_project
 
 cut="${1:-ko-en}"
 case "$cut" in

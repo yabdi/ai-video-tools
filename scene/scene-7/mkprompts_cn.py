@@ -5,7 +5,7 @@ Every staging word stays identical to prompts/en/ — only the quoted line chang
 the line is flagged as Mandarin so the model speaks putonghua rather than English.
 Wordless beats get no `cn` file (the render falls back to the English clip).
 
-    ../.venv/bin/python mkprompts_cn.py
+    aiv-prompts-cn
 """
 import os
 

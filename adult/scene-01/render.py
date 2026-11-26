@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Render one shot of scene-01 on Venice (Wan 2.7, uncensored).
 
-    .venv/bin/python render.py --shot s1
-    .venv/bin/python render.py --shot s3 --duration 10s --out clips/s3-take2.mp4
+    aiv-render --shot s1
+    aiv-render --shot s3 --duration 10s --out clips/s3-take2.mp4
 
 Queue -> poll -> download. Key: ~/.config/venice/.env (VENICE_API_KEY), never printed.
 """

@@ -61,3 +61,18 @@ aiv_load_project() {
   export AIV_DIR AIV_PROFILE AIV_TOOLS AIV_BUILD_SH
   cd "$AIV_DIR" || aiv_die "cannot cd to $AIV_DIR"
 }
+
+# aiv_exec <script-name-in-profile> [args…] — run the current profile's script of that
+# name, choosing the interpreter by extension, and failing with a clear message when
+# this particular episode does not have it (scene 2 has no levels.py, scene 6 has no
+# mkmix.py, and so on).
+aiv_exec() {
+  local name="$1"; shift
+  local target="$AIV_TOOLS/$name"
+  [ -e "$target" ] ||
+    aiv_die "profile '$AIV_PROFILE' has no '$name' — that command does not apply to this project"
+  case "$name" in
+    *.py) exec "$AIV_PY" "$target" "$@" ;;
+    *)    exec "$target" "$@" ;;
+  esac
+}

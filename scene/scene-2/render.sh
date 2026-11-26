@@ -2,17 +2,20 @@
 # Render one voiced scene-2 take in the Korean cut, with the right references in the
 # right Image-N order.
 #
-#   ./render.sh s3-struggle ko        -> clips/s3-struggle-ko.mp4   (4 s, 16:9)
-#   ./render.sh s6-shout ko           -> clips/s6-shout-ko.mp4      (5 s, 16:9)
-#   ./render.sh hug ko                -> clips/seg6-hug-ko.mp4      (5 s, 16:9)
-#   ./render.sh voice-woman ko        -> voice-woman-ko.mp4         (5 s, 9:16)
-#   ./render.sh hug ko clips/hug-ko-v2.mp4                          (custom output)
-#   ./render.sh --check               list the mapping, no calls
+#   aiv-render s3-struggle ko        -> clips/s3-struggle-ko.mp4   (4 s, 16:9)
+#   aiv-render s6-shout ko           -> clips/s6-shout-ko.mp4      (5 s, 16:9)
+#   aiv-render hug ko                -> clips/seg6-hug-ko.mp4      (5 s, 16:9)
+#   aiv-render voice-woman ko        -> voice-woman-ko.mp4         (5 s, 9:16)
+#   aiv-render hug ko clips/hug-ko-v2.mp4                          (custom output)
+#   aiv-render --check               list the mapping, no calls
 #
 # The English and Mandarin takes of these beats already exist; this script exists so
 # the Korean ones are reproducible with the same reference order as their prompts.
 set -euo pipefail
-cd "$(dirname "$0")"
+# --- ai-video-tools prelude: find the repo, then work in the data folder ------
+AIV_REPO="${AIV_REPO:-$(d=$(dirname "$(readlink -f "${BASH_SOURCE[0]}")"); while [ "$d" != / ] && [ ! -f "$d/lib/common.sh" ]; do d=$(dirname "$d"); done; echo "$d")}"
+. "$AIV_REPO/lib/common.sh"
+aiv_load_project
 
 take="${1:?take name, e.g. s6-shout (or --check)}"
 lang="${2:-ko}"

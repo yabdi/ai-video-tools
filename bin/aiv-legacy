@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# aiv-legacy — the original single-shot generator
+set -euo pipefail
+AIV_REPO="${AIV_REPO:-$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)}"
+export AIV_REPO
+. "$AIV_REPO/lib/common.sh"
+aiv_load_repo
+exec "$AIV_PY" "$AIV_REPO/tools/legacy_make_video.py" "$@"

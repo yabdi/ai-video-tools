@@ -8,9 +8,9 @@ each Korean take is transcribed once with word timestamps (cached in
 logs/asr-<clip>.json) and hallucinated segments (rain, room tone) are dropped with the
 same rules levels.py uses.
 
-    .venv/bin/python subs.py                 # both tracks
-    .venv/bin/python subs.py --lang en       # just the English track
-    .venv/bin/python subs.py --burn          # also renders take-her-home-ko-en.mp4
+    aiv-subs                 # both tracks
+    aiv-subs --lang en       # just the English track
+    aiv-subs --burn          # also renders take-her-home-ko-en.mp4
 
 The Korean track is the same procedure with the Korean text: the timing comes from the
 take, the words are the line the take was generated from. It is what goes on YouTube —

@@ -2,8 +2,8 @@
 """Print the build's per-take gain table for scene 6, measured on each clip's loudest
 spoken line, normalised to TARGET LUFS (cap ±CAP dB).
 
-    ../.venv/bin/python levels.py            # print the case block
-    ../.venv/bin/python levels.py --write    # rewrite shot_gain() in build.sh
+    aiv-levels            # print the case block
+    aiv-levels --write    # rewrite shot_gain() in build.sh
 """
 import argparse
 import json
@@ -103,7 +103,7 @@ def main():
     rs = rows()
     text = block(rs)
     if a.write:
-        src = open("build.sh").read()
+        src = open(os.environ.get("AIV_BUILD_SH", "build.sh")).read()
         new, n = re.subn(r"shot_gain\(\) \{.*?\n\}", text, src, flags=re.S)
         if not n:
             raise SystemExit("could not find shot_gain() in build.sh")

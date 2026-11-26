@@ -1,15 +1,18 @@
 #!/usr/bin/env bash
 # Wrap a scene-6 cut in its episode title card.
 #
-#   ./title.sh en    # final.mp4    -> most-mornings-episode-3-en.mp4
-#   ./title.sh cn    # final-cn.mp4 -> most-mornings-episode-3-cn.mp4
+#   aiv-title en    # final.mp4    -> most-mornings-episode-3-en.mp4
+#   aiv-title cn    # final-cn.mp4 -> most-mornings-episode-3-cn.mp4
 #
 # The series numbers its episodes and does not name them (Film/01_story/micro-drama-notes.md):
 # "Most Mornings - Episode 2". A 3 s silent serif card over black, then the scene, which
 # fades to black over its last 1.2 s and holds 2 s of black so the ending cannot be mistaken
 # for a stalled stream. Re-run after any re-master of the picture.
 set -euo pipefail
-cd "$(dirname "$0")"
+# --- ai-video-tools prelude: find the repo, then work in the data folder ------
+AIV_REPO="${AIV_REPO:-$(d=$(dirname "$(readlink -f "${BASH_SOURCE[0]}")"); while [ "$d" != / ] && [ ! -f "$d/lib/common.sh" ]; do d=$(dirname "$d"); done; echo "$d")}"
+. "$AIV_REPO/lib/common.sh"
+aiv_load_project
 
 cut="${1:-en}"
 case "$cut" in

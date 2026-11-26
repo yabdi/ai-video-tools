@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 # Verify scene 6: probe -> decode -> loudness -> per-beat frame sheet -> join sheet -> ASR.
 set -uo pipefail
-cd "$(dirname "$0")"
+# --- ai-video-tools prelude: find the repo, then work in the data folder ------
+AIV_REPO="${AIV_REPO:-$(d=$(dirname "$(readlink -f "${BASH_SOURCE[0]}")"); while [ "$d" != / ] && [ ! -f "$d/lib/common.sh" ]; do d=$(dirname "$d"); done; echo "$d")}"
+. "$AIV_REPO/lib/common.sh"
+aiv_load_project
 F=${1:-final.mp4}
 T=${2:-review}
 LANGV=${3:-en}   # ASR language: en for the English cut, zh for Mandarin, ko for Korean

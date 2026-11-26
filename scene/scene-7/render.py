@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Render one beat of scene 6/7 on Venice (MiniMax H3 Chili R2V).
 
-    ../.venv/bin/python render.py --shot s03-hello
-    ../.venv/bin/python render.py --shot s03-hello --loc park_mall --out clips/s03-hello.mp4
-    ../.venv/bin/python render.py --shot s13-wd40 --loc flat_radiator --refs sal,flat_radiator
+    aiv-render --shot s03-hello
+    aiv-render --shot s03-hello --loc park_mall --out clips/s03-hello.mp4
+    aiv-render --shot s13-wd40 --loc flat_radiator --refs sal,flat_radiator
 
 Queue -> poll -> download. Key: ~/.config/venice/.env (VENICE_API_KEY), never printed.
 References, in order: samples/sal_flat.jpg (Image1), samples/mina_flat.jpg (Image2),

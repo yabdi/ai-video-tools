@@ -2,11 +2,14 @@
 # Render the Mandarin takes of scene 6. Wordless beats are shared with the English cut
 # and are never re-rendered.
 #
-#   ./render-cn.sh                    # every missing Mandarin beat, 6 at a time
-#   ./render-cn.sh s07-translate      # one beat
+#   aiv-render-cn                    # every missing Mandarin beat, 6 at a time
+#   aiv-render-cn s07-translate      # one beat
 set -uo pipefail
-cd "$(dirname "$0")"
-PY=../.venv/bin/python
+# --- ai-video-tools prelude: find the repo, then work in the data folder ------
+AIV_REPO="${AIV_REPO:-$(d=$(dirname "$(readlink -f "${BASH_SOURCE[0]}")"); while [ "$d" != / ] && [ ! -f "$d/lib/common.sh" ]; do d=$(dirname "$d"); done; echo "$d")}"
+. "$AIV_REPO/lib/common.sh"
+aiv_load_project
+PY="$AIV_PY"
 mkdir -p clips logs
 
 loc_for() { awk -F'\t' -v s="$1" '$1==s{print $2}' location.tsv; }
@@ -17,7 +20,7 @@ render_one() {
   loc=$(loc_for "$shot"); [ -z "$loc" ] && { echo "!! no location for $shot"; return 1; }
   out="clips/$shot-cn.mp4"
   echo "=== $shot cn ($loc) $(date -u +%H:%M:%S) ==="
-  if $PY render.py --shot "$shot" --prompt-dir prompts/cn --loc "$loc" --out "$out" \
+  if $PY "$AIV_TOOLS/render.py" --shot "$shot" --prompt-dir prompts/cn --loc "$loc" --out "$out" \
         >> "logs/$shot-cn.log" 2>&1; then
     echo "ok   $shot-cn"
   else

@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# aiv-info — print what aiv sees here: repo, python, profile
+set -euo pipefail
+AIV_REPO="${AIV_REPO:-$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)}"
+export AIV_REPO
+. "$AIV_REPO/lib/common.sh"
+aiv_load_repo
+echo "repo      $AIV_REPO"
+echo "python    $AIV_PY"
+if [ -f "$PWD/.aiv" ]; then
+  profile="$(tr -d '[:space:]' < "$PWD/.aiv")"
+  echo "data dir  $PWD"
+  echo "profile   $profile"
+  echo "scripts   $AIV_REPO/$profile"
+  printf 'commands  '; ls "$AIV_REPO/$profile" | tr '\n' ' '; echo
+else
+  echo "data dir  $PWD  (no .aiv profile — generic tools only)"
+fi

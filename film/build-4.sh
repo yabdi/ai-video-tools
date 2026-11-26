@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Join the four movements into the 3:00 film, one cut per language.
 #
-#   ./build-4.sh            English  -> ../07_masters/most-mornings-180s-en.mp4
-#   ./build-4.sh cn         Mandarin
-#   ./build-4.sh ko         Korean
+#   aiv-film            English  -> ../07_masters/most-mornings-180s-en.mp4
+#   aiv-film cn         Mandarin
+#   aiv-film ko         Korean
 #
 #   I  the alley     scene 2  30.000 s   7 beats
 #   II take her home scene 3  60.000 s  12 beats
@@ -18,7 +18,10 @@
 # multi-cue score). Segments are cut at the REAL boundaries: scene 2's measured shot
 # lengths, then the 5 s grid for II–IV.
 set -euo pipefail
-cd "$(dirname "$0")"
+# --- ai-video-tools prelude: find the repo, then work in the data folder ------
+AIV_REPO="${AIV_REPO:-$(d=$(dirname "$(readlink -f "${BASH_SOURCE[0]}")"); while [ "$d" != / ] && [ ! -f "$d/lib/common.sh" ]; do d=$(dirname "$d"); done; echo "$d")}"
+. "$AIV_REPO/lib/common.sh"
+aiv_load_project
 
 cut="${1:-en}"
 case "$cut" in

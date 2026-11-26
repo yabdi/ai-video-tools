@@ -1,13 +1,16 @@
 #!/usr/bin/env bash
 # Bake the micro-drama credits (title + THE END) around the finished film.
 #
-#   ./build-credits.sh en    -> ../07_masters/most-mornings-credits-en.mp4
+#   aiv-film-credits en    -> ../07_masters/most-mornings-credits-en.mp4
 #
 # Prepends a 3 s "MOST MORNINGS" card and appends a 3 s "THE END" card, both silent,
 # clean serif over black. The picture is untouched — this only wraps it, so re-run it
 # after any re-master of the film (e.g. once the scene-5 fixes land).
 set -euo pipefail
-cd "$(dirname "$0")"
+# --- ai-video-tools prelude: find the repo, then work in the data folder ------
+AIV_REPO="${AIV_REPO:-$(d=$(dirname "$(readlink -f "${BASH_SOURCE[0]}")"); while [ "$d" != / ] && [ ! -f "$d/lib/common.sh" ]; do d=$(dirname "$d"); done; echo "$d")}"
+. "$AIV_REPO/lib/common.sh"
+aiv_load_project
 
 cut="${1:-en}"
 case "$cut" in

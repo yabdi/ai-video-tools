@@ -6,7 +6,7 @@ single sentence names the spoken language, so the language is the only variable 
 the two cuts. The silent beat (s6-hug) gets no cn file; render.sh falls back to the English
 prompt for it, which is how the two cuts share it.
 
-    ../.venv/bin/python mkprompts_cn.py [--check]
+    aiv-prompts-cn [--check]
 
 These are movement IV's lines from Film/02_script/dialogue-en-cn-ko.md — the
 lines the takes were generated from, not a later translation.

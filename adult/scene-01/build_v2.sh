@@ -2,7 +2,10 @@
 # Build the v2 (Chili) cut: 15 x 5 s beats, 0.4 s crossfades, score underneath.
 # Two passes: picture first, then mux (a combined A/V graph hits ENOSPC on a full disk).
 set -euo pipefail
-cd "$(dirname "$0")"
+# --- ai-video-tools prelude: find the repo, then work in the data folder ------
+AIV_REPO="${AIV_REPO:-$(d=$(dirname "$(readlink -f "${BASH_SOURCE[0]}")"); while [ "$d" != / ] && [ ! -f "$d/lib/common.sh" ]; do d=$(dirname "$d"); done; echo "$d")}"
+. "$AIV_REPO/lib/common.sh"
+aiv_load_project
 
 OUT="${1:-scene-01-v2.mp4}"
 FADE=0.4

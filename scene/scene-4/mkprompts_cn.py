@@ -6,7 +6,7 @@ single sentence names the spoken language, so the language is the only variable 
 the two cuts. Wordless beats (s1-diner s2-page s3-enter s5-lid s6-sees) get no cn file;
 render.sh falls back to the English prompt for those, which is how the cuts share them.
 
-    ../.venv/bin/python mkprompts_cn.py [--check]
+    aiv-prompts-cn [--check]
 
 Marquee note: beat 12 names the novel in English on purpose (the owner's call,
 2026-11-22) — the proper noun stays English inside a Mandarin line.

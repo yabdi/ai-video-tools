@@ -22,11 +22,11 @@ Hardware reality (read this before judging a run):
     T5 but needs the T5 re-sharded first (see notes at bottom).
 
 Usage:
-  ~/.venvs/video/bin/python make_video_local.py \
+  aiv-local \
       --prompt "a woman walks down a dim alley at night" --out beat.mp4
-  ~/.venvs/video/bin/python make_video_local.py \
+  aiv-local \
       --prompt-file prompts/en/shot01.txt --duration 5 --out beat.mp4
-  ~/.venvs/video/bin/python make_video_local.py --check   # print config, no load
+  aiv-local --check   # print config, no load
 """
 
 import argparse

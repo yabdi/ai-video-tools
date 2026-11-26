@@ -3,8 +3,8 @@
 measured on its loudest line, normalised to TARGET LUFS (cap ±CAP dB).
 
 Usage:
-    .venv/bin/python levels.py            # prints a case block for build.sh
-    .venv/bin/python levels.py --write    # rewrites the shot_gain block in build.sh
+    aiv-levels            # prints a case block for build.sh
+    aiv-levels --write    # rewrites the shot_gain block in build.sh
 
 It transcribes each clip once (cached in logs/asr-<clip>.json) and measures the
 loudest line with ebur128. Wordless clips are listed at 0 dB.
@@ -112,7 +112,7 @@ def main():
     rs = rows()
     text = block(rs)
     if a.write:
-        src = open("build.sh").read()
+        src = open(os.environ.get("AIV_BUILD_SH", "build.sh")).read()
         new, n = re.subn(r"shot_gain\(\) \{.*?\n\}", text, src, flags=re.S)
         if not n:
             raise SystemExit("could not find shot_gain() in build.sh")

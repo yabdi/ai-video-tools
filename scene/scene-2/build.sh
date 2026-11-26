@@ -1,13 +1,16 @@
 #!/usr/bin/env bash
 # Rebuild a cut from its shot list, then split it back into review segments.
 #
-#   ./build.sh        English cut    shots.txt    -> final.mp4     segments/
-#   ./build.sh cn     Mandarin cut   shots-cn.txt -> final-cn.mp4  segments-cn/
-#   ./build.sh ko     Korean cut     shots-ko.txt -> final-ko.mp4    segments-ko/
+#   aiv-build        English cut    shots.txt    -> final.mp4     segments/
+#   aiv-build cn     Mandarin cut   shots-cn.txt -> final-cn.mp4  segments-cn/
+#   aiv-build ko     Korean cut     shots-ko.txt -> final-ko.mp4    segments-ko/
 #
 # Regenerate ONE shot, update the shot list, run this; everything else is untouched.
 set -euo pipefail
-cd "$(dirname "$0")"
+# --- ai-video-tools prelude: find the repo, then work in the data folder ------
+AIV_REPO="${AIV_REPO:-$(d=$(dirname "$(readlink -f "${BASH_SOURCE[0]}")"); while [ "$d" != / ] && [ ! -f "$d/lib/common.sh" ]; do d=$(dirname "$d"); done; echo "$d")}"
+. "$AIV_REPO/lib/common.sh"
+aiv_load_project
 
 cut=${1:-en}
 case "$cut" in
