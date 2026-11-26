@@ -138,9 +138,20 @@ adult/          LoRA branch: dataset, training, scene-01
 
 ## Verified
 
-The refactor was proved, not asserted: **all 14 cuts** (6 episodes × en/cn, plus
-scene 2's ko and scene 3's ko) were rebuilt through the new lanes and compared
-byte-for-byte with the published `final*.mp4`.
+Proved, not asserted: all 14 cuts (6 episodes × en/cn, plus scene 2's ko and scene 3's
+ko) were rebuilt through the new lanes and compared byte-for-byte with the published
+`final*.mp4`.
+
+**13 of 14 are md5-identical.** The fourteenth, scene 7's Mandarin, cannot build at all
+for a pre-existing reason: its `shots-cn.txt` still names the replaced `s33-close.mp4`
+take. The Mandarin master for Episode 3 is stale behind the English one, as its README
+says.
+
+The refactor also **repaired a latent drift** it exposed: `scene 4` and `scene 5` had
+no Mandarin rows in their gain table, so every cn take fell back to 0 dB and their
+published cn cuts could no longer be reproduced (the pre-refactor code produced the
+same wrong audio). `aiv-levels --write` measured the cn takes into `gains.tsv`, and both
+cuts now rebuild byte-identical to what shipped.
 
 ## Adding an episode
 
