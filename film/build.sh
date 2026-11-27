@@ -1,18 +1,16 @@
 #!/usr/bin/env bash
-# Join scene 2 (30 s) and scene 3 (60 s) into one 90 s film, one cut per language.
+# Join a film's movements into one cut per language. The film's shape is DATA — the
+# manifest in this folder says how many movements there are, which files they are, how
+# long each is, where the cut goes and where its segments go.
 #
-#   aiv-build            English  -> ../07_masters/take-her-home-en.mp4,  ../07_masters/segments-en/
-#   aiv-build cn         Mandarin -> ../07_masters/take-her-home-cn.mp4,  ../07_masters/segments-cn/
-#   aiv-build ko         Korean   -> ../07_masters/take-her-home-ko.mp4,  ../07_masters/segments-ko/
+#   aiv-build [en|cn|ko]                       film.conf      (the default cut)
+#   AIV_FILM_CONF=film-180.conf aiv-build      film-180.conf  (the 3:05 cut)
 #
-# Both scenes were shot as one continuous story: scene 3 picks up seconds after the
-# scene-2 hug. So the join is a hard cut at 30.000 s — no dissolve — and both parts
-# are re-wrapped to the same 1280x720 / 30 fps / 48 kHz streams before concat.
-#
-# The two scene masters were each already mixed to ~-14 LUFS, so the film is mastered
-# as one programme: a single static gain to -14.0 LUFS integrated, limiter for true
-# peak, then the review segments are cut at the REAL shot boundaries (7 scene-2
-# boundaries + 12 five-second scene-3 boundaries).
+# Each movement is re-wrapped to identical streams (1280x720 / 30 fps / 48 kHz) — sources
+# disagree on sample rate — then concatenated with a 30 ms fade either side of every join
+# so a cut cannot click. The movements were mixed to ~-14 LUFS already, so the film is
+# mastered as ONE programme with a static gain (not loudnorm, which pumps a multi-cue
+# score), then the review segments are cut at the real boundaries by film/segments.sh.
 set -euo pipefail
 # --- ai-video-tools prelude: find the repo, then work in the data folder ------
 AIV_REPO="${AIV_REPO:-$(d=$(dirname "$(readlink -f "${BASH_SOURCE[0]}")"); while [ "$d" != / ] && [ ! -f "$d/lib/common.sh" ]; do d=$(dirname "$d"); done; echo "$d")}"

@@ -103,6 +103,23 @@ tree changed no path logic inside them.
 Run a command from inside the project folder, or point one at it:
 `AIV_DIR=~/my-ai-video/"scene 7" aiv-build cn`.
 
+**What a project holds** — data, never code:
+
+| File | Holds |
+|---|---|
+| `build.conf` | the numbers: `shot_len`, score, loudness target, `episode=`, `series=` |
+| `shots.txt` | the shot list, in order, as ffmpeg concat lines |
+| `gains.tsv` | the per-take gain table `aiv-levels` measures and `aiv-mix` reads |
+| `names.txt` | the display name per shot, used for segment filenames |
+| `refs.tsv` | which reference plates each shot gets |
+| `cast.tsv` | role → display name → reference plate (read by `aiv-render`, `aiv-qa-tool`) |
+| `mix-final.txt` | the ffmpeg filter graph that mixes picture audio with the score |
+| `film.conf` | a film's movements, for the `film` lane (see below) |
+
+The cast and the series name are data for the same reason the numbers are: a new character
+is a line in `cast.tsv`, and the title card, share card and credits all read
+`build.conf` `series=`.
+
 ## Plugins — lanes this repo does not ship
 
 The commands resolve the lane from the `.aiv` profile, wherever that lane lives. If this
@@ -159,15 +176,31 @@ and no `levels.py`; the timeline lane has no `mkmix.py`.
 
 ### The film (`film/`) — run from `Film/06_assembly`
 
-`aiv-film [en|cn|ko]` (the four-movement join) · `aiv-film-credits` (title + THE END) ·
-`aiv-subs-full` (full English captions) · `aiv-subs-cn` · `aiv-film-burn` ·
-`aiv-film-verify` · `aiv-film-v1` (the older 90 s builder).
+`aiv-build [en|cn|ko]` (the 90 s cut, from `film.conf`) · `aiv-film [en|cn|ko]` (the same
+builder on `film-180.conf`, the four-movement 3:05 cut) · `aiv-film-credits` (series card +
+THE END) · `aiv-film-segments [en|cn|ko]` (re-cut review segments from an existing master,
+without rebuilding it) · `aiv-subs-cn` · `aiv-film-burn` · `aiv-film-verify`.
+`AIV_FILM_CONF` picks the manifest for any of them.
+
+**The film is data.** The manifest in the assembly folder carries the shape:
+
+```
+len1=30.000                # movement 1 is exactly this long, whatever its shots measured
+grid_len=5.000             # every later movement contributes whole grid steps
+names=segments-90.txt      # segment names, one per line, in order
+
+en  <master>  <segment dir>  <boundary shot list>  path|len;path|len;…
+```
+
+Add a movement by adding `path|len` to the row, or add a cut by adding a row. Both the
+join and the segmentation read it, so `aiv-build`, `aiv-film` and `aiv-film-segments` share
+one implementation of the boundaries.
 
 ### Generation, chaining, QA (`tools/`)
 
 `aiv-generate` (Wan/QwenCloud) · `aiv-face` (Gemini) · `aiv-ref` (reference edits) ·
 `aiv-local` (LTX fallback, **different venv**) · `aiv-legacy` · `aiv-chain` ·
-`aiv-chain-diner` · `aiv-chain-scene5` (run these two from the working-tree root) ·
+`aiv-chain-diner` (run from the working-tree root) ·
 `aiv-qa-tool`.
 
 ## Interpreters
@@ -201,7 +234,7 @@ scene/
   wan-legacy/   scene 2's original pipeline
   levels.py     the gain table, shared by every lane
   scores/       one score composition per album of episodes
-film/           the four-movement join, credits, captions
+film/           the join builder (manifest-driven), segments, credits, captions
 ```
 
 ## Verified
