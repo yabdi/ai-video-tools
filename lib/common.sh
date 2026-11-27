@@ -41,6 +41,25 @@ aiv_load_repo() {
   export AIV_PY
 }
 
+# aiv_plugin_roots — repo roots that may provide a lane this repo does not ship.
+#
+# Public lanes live here. Anything else (a private or policy-restricted lane) is a plugin:
+# a separate repo with its own lib/ and its own lane folders, linked in as
+#   plugins/<name> -> /path/to/that-repo
+# so a clone of this repo stays drama-only while the commands still serve those profiles.
+# $AIV_PLUGINS overrides the search: a colon-separated list of repo roots.
+aiv_plugin_roots() {
+  if [ -n "${AIV_PLUGINS:-}" ]; then
+    printf '%s\n' "$AIV_PLUGINS" | tr ':' '\n'
+    return 0
+  fi
+  local d
+  for d in "$AIV_REPO"/plugins/*; do
+    [ -e "$d" ] || continue
+    printf '%s\n' "$d"
+  done
+}
+
 aiv_load_project() {
   aiv_load_repo
 
@@ -54,11 +73,32 @@ aiv_load_project() {
   [ -n "$profile" ] || aiv_die "$AIV_DIR/.aiv is empty"
 
   AIV_PROFILE="$profile"
+  AIV_PLUGIN=""
   AIV_TOOLS="$AIV_REPO/$profile"
-  [ -d "$AIV_TOOLS" ] || aiv_die "profile '$profile' is missing under $AIV_REPO"
+
+  # A lane this repo ships wins. Otherwise look for a plugin that provides it. AIV_REPO
+  # stays pointed at the running repo on purpose: the lane's scripts find the prelude by
+  # walking up to lib/common.sh, and shared code (levels.py, scores) lives here, not there.
+  if [ ! -d "$AIV_TOOLS" ]; then
+    local root
+    while IFS= read -r root; do
+      [ -n "$root" ] || continue
+      if [ -d "$root/$profile" ]; then
+        AIV_PLUGIN="$root"
+        AIV_TOOLS="$root/$profile"
+        break
+      fi
+    done <<EOF
+$(aiv_plugin_roots)
+EOF
+  fi
+
+  [ -d "$AIV_TOOLS" ] ||
+    aiv_die "profile '$profile' is not in $AIV_REPO and no plugin provides it
+  — link a plugin repo into $AIV_REPO/plugins/, or set AIV_PLUGINS to a colon-separated list of plugin roots"
   AIV_BUILD_SH="$AIV_TOOLS/build.sh"
 
-  export AIV_DIR AIV_PROFILE AIV_TOOLS AIV_BUILD_SH
+  export AIV_DIR AIV_PROFILE AIV_TOOLS AIV_BUILD_SH AIV_PLUGIN
   cd "$AIV_DIR" || aiv_die "cannot cd to $AIV_DIR"
 }
 

@@ -103,6 +103,34 @@ tree changed no path logic inside them.
 Run a command from inside the project folder, or point one at it:
 `AIV_DIR=~/my-ai-video/"scene 7" aiv-build cn`.
 
+## Plugins — lanes this repo does not ship
+
+The commands resolve the lane from the `.aiv` profile, wherever that lane lives. If this
+repo does not ship it, a **plugin** may: a separate repo with its own `lib/` and its own lane
+folders, linked in as a subdirectory of `plugins/`.
+
+```bash
+ln -s ~/code/ai-video-tools-adult plugins/adult     # gitignored on purpose
+aiv-info                                            # -> profile adult/scene-01
+                                                    #    plugin  …/plugins/adult
+```
+
+Every command follows the same search: **a lane this repo ships wins**, otherwise the plugin
+roots are tried in order. `AIV_PLUGINS` overrides the search with a colon-separated list of
+repo roots, for when you would rather not link anything:
+
+```bash
+AIV_PLUGINS=~/code/ai-video-tools-adult aiv-build
+```
+
+`AIV_REPO` keeps pointing at *this* repo while a plugin lane runs, because the lane's scripts
+find the prelude by walking up to `lib/common.sh` and the shared code — `scene/levels.py`,
+`scene/scores/` — lives here. Only `AIV_TOOLS` and `AIV_BUILD_SH` point into the plugin.
+
+`plugins/` is gitignored so a checkout can never accidentally publish a private lane. A
+plugin is one repo root per directory; it needs `lib/common.sh` and the lane folder matching
+the profile (`adult/scene-01/` for the profile `adult/scene-01`).
+
 ## Commands
 
 ### Per episode — run from the episode folder

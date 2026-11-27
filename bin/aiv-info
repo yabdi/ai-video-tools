@@ -38,13 +38,31 @@ if [ -z "$profile" ]; then
   echo "aiv-info: $data/.aiv is empty — nothing can run here" >&2
   exit 1
 fi
-if [ ! -d "$AIV_REPO/$profile" ]; then
-  echo "aiv-info: profile '$profile' is missing under $AIV_REPO" >&2
+# A lane this repo ships wins; otherwise a plugin may provide it. Same search order as
+# aiv_load_project, so what this prints is what the commands will actually run.
+scripts="$AIV_REPO/$profile"
+plugin=""
+if [ ! -d "$scripts" ]; then
+  while IFS= read -r root; do
+    [ -n "$root" ] || continue
+    if [ -d "$root/$profile" ]; then
+      plugin="$root"
+      scripts="$root/$profile"
+      break
+    fi
+  done <<EOF
+$(aiv_plugin_roots)
+EOF
+fi
+if [ ! -d "$scripts" ]; then
+  echo "aiv-info: profile '$profile' is not in $AIV_REPO and no plugin provides it" >&2
+  echo "          link one into $AIV_REPO/plugins/, or set AIV_PLUGINS" >&2
   exit 1
 fi
 
 echo "profile   $profile"
-echo "scripts   $AIV_REPO/$profile"
+[ -n "$plugin" ] && echo "plugin    $plugin"
+echo "scripts   $scripts"
 printf 'commands  '
-ls "$AIV_REPO/$profile" | tr '\n' ' '
+ls "$scripts" | tr '\n' ' '
 echo
