@@ -108,7 +108,7 @@ def rows():
             out.append((name, None, None, "no dialogue"))
             continue
         # the loudest LINE: measure a 1.2 s window at each segment, take the loudest.
-        # A single syllable ("Sal.") is too short for an integrated measurement, so
+        # A single-syllable line is too short for an integrated measurement, so
         # every window is padded to 1.2 s and never runs past the clip.
         dur = probe_duration(path)
         best_lv, best_seg = None, None

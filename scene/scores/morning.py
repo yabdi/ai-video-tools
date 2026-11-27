@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Synthesize the 60 s morning score for scene 4 — "Most Mornings".
+"""Synthesize a 60 s morning score.
 
 This is deliberately NOT the scene-2/3 noir pulse. No rain, no sub rumble, no cab
 heartbeat: a quiet room, a warm Rhodes figure, an upright bass note under each chord,

@@ -5,7 +5,8 @@
 #   aiv-title cn    # final-cn.mp4 -> most-mornings-episode-3-cn.mp4
 #
 # The series numbers its episodes and does not name them (Film/01_story/micro-drama-notes.md):
-# "Most Mornings - Episode 2". A 3 s silent serif card over black, then the scene, which
+# "<series> - Episode 2", where the series name is build.conf `series=`. A 3 s silent
+# serif card over black, then the scene, which
 # fades to black over its last 1.2 s and holds 2 s of black so the ending cannot be mistaken
 # for a stalled stream. Re-run after any re-master of the picture.
 set -euo pipefail
@@ -14,6 +15,7 @@ AIV_REPO="${AIV_REPO:-$(d=$(dirname "$(readlink -f "${BASH_SOURCE[0]}")"); while
 . "$AIV_REPO/lib/common.sh"
 aiv_load_project
 EP="$(aiv_conf episode)"
+SERIES="$(aiv_series_name)"; SERIES_UP="${SERIES^^}"
 [ -n "$EP" ] || { echo "build.conf has no episode= — nothing to number the card with" >&2; exit 1; }
 
 cut="${1:-en}"
@@ -31,7 +33,7 @@ mkdir -p "$TMP"
 
 # --- 1. the card: series name, a hairline, the episode number ----------------
 ffmpeg -v error -y -f lavfi -i "color=c=black:s=1280x720:r=30:d=3" \
-  -vf "drawtext=fontfile=$SERIF_B:text='MOST MORNINGS':fontsize=76:fontcolor=white:x=(w-text_w)/2:y=290,\
+  -vf "drawtext=fontfile=$SERIF_B:text="$SERIES_UP":fontsize=76:fontcolor=white:x=(w-text_w)/2:y=290,\
 drawbox=x=560:y=392:w=160:h=1:color=white@0.55:t=fill,\
 drawtext=fontfile=$SERIF:text='E P I S O D E  $EP':fontsize=34:fontcolor=white@0.92:x=(w-text_w)/2:y=420,\
 fade=t=in:st=0:d=0.6,fade=t=out:st=2.4:d=0.6" \
@@ -70,4 +72,4 @@ printf "file '%s'\nfile '%s'\nfile '%s'\n" "w-card.mp4" "w-film.mp4" "end-v.mp4"
 ffmpeg -v error -y -f concat -safe 0 -i "$TMP/list.txt" -c copy "$out"
 
 ffprobe -v error -show_entries format=duration,size -of default=nw=1 "$out"
-echo "episode master: $out  (title: Most Mornings - Episode $EP, $cut)"
+echo "episode master: $out  (title: $SERIES - Episode $EP, $cut)"

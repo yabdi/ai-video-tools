@@ -34,6 +34,11 @@ SERIF_B = "/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf"
 SERIF = "/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf"
 
 
+def series_upper():
+    """The series name on the card — build.conf `series=`, through the shared reader."""
+    return (conf("series") or "TITLE").upper()
+
+
 def run(*args: str) -> None:
     subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", *args], check=True)
 
@@ -55,7 +60,7 @@ def card(thumb: str, out: str) -> None:
     f2 = ImageFont.truetype(SERIF, 27)
     draw = ImageDraw.Draw(im)
     ep = conf("episode")
-    t1, t2 = "MOST MORNINGS", f"E P I S O D E  {ep}"
+    t1, t2 = series_upper(), f"E P I S O D E  {ep}"
     w1 = draw.textbbox((0, 0), t1, font=f1)[2]
     w2 = draw.textbbox((0, 0), t2, font=f2)[2]
     draw.text(((W - w1) // 2, 516), t1, font=f1, fill=(255, 255, 255))

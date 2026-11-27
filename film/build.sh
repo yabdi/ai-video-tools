@@ -20,19 +20,26 @@ AIV_REPO="${AIV_REPO:-$(d=$(dirname "$(readlink -f "${BASH_SOURCE[0]}")"); while
 aiv_load_project
 
 cut="${1:-en}"
-case "$cut" in
-  en) a="../../scene 2/final.mp4";    b="../../scene 3/final.mp4";    out="../07_masters/take-her-home-en.mp4"; segs="../07_masters/segments-en" ;;
-  cn) a="../../scene 2/final-cn.mp4"; b="../../scene 3/final-cn.mp4"; out="../07_masters/take-her-home-cn.mp4"; segs="../07_masters/segments-cn" ;;
-  ko) a="../../scene 2/final-ko.mp4"; b="../../scene 3/final-ko.mp4"; out="../07_masters/take-her-home-ko.mp4"; segs="../07_masters/segments-ko" ;;
-  *)  echo "usage: $0 [en|cn|ko]" >&2; exit 2 ;;
-esac
-for f in "$a" "$b"; do
-  [ -f "$f" ] || { echo "missing $f — build that cut in its scene first" >&2; exit 1; }
+CONF="${AIV_FILM_CONF:-film.conf}"
+
+[ -f "$CONF" ] || { echo "missing $CONF — this folder has no film manifest" >&2; exit 1; }
+conf_get() { sed -n "s/^$1=[[:space:]]*//p" "$CONF" | head -1; }
+LEN1="$(conf_get len1)"; [ -n "$LEN1" ] || { echo "$CONF needs len1=" >&2; exit 1; }
+
+# one row per cut: cut, master, segment dir, boundary shots, movements ("path|len;path|len")
+row="$(awk -F'\t' -v c="$cut" '$1 == c' "$CONF" | head -1)"
+[ -n "$row" ] || { echo "cut '$cut' is not in $CONF" >&2; exit 1; }
+IFS=$'\t' read -r _ out segs SHOTS MOVEMENTS <<< "$row"
+
+IFS=';' read -ra parts_of <<< "$MOVEMENTS"
+[ "${#parts_of[@]}" -gt 0 ] || { echo "$CONF: cut '$cut' lists no movements" >&2; exit 1; }
+TOTAL=0
+for m in "${parts_of[@]}"; do
+  src="${m%|*}"; len="${m##*|}"
+  [ -f "$src" ] || { echo "missing $src — build that cut in its scene first" >&2; exit 1; }
+  TOTAL="$(python3 -c "print(f'{float($TOTAL) + float($len):.3f}')")"
 done
 
-A_LEN=30.000
-B_LEN=60.000
-TOTAL=90.000
 TARGET_I=-14.0
 TPK_LIMIT=-1.0
 
@@ -54,9 +61,14 @@ wrap() { # $1 in, $2 out, $3 len
     -c:v libx264 -crf 17 -preset veryfast -pix_fmt yuv420p \
     -c:a aac -b:a 192k -ar 48000 -ac 2 "$out"
 }
-wrap "$a" "parts/A-$n.mp4" "$A_LEN"
-wrap "$b" "parts/B-$n.mp4" "$B_LEN"
-printf "file 'A-%s.mp4'\nfile 'B-%s.mp4'\n" "$n" "$n" > "parts/list-$n.txt"
+: > "parts/list-$n.txt"
+i=0
+for m in "${parts_of[@]}"; do
+  src="${m%|*}"; len="${m##*|}"
+  i=$((i + 1))
+  wrap "$src" "parts/M$i-$n.mp4" "$len"
+  printf "file 'M%s-%s.mp4'\n" "$i" "$n" >> "parts/list-$n.txt"
+done
 ffmpeg -v error -y -f concat -safe 0 -i "parts/list-$n.txt" -c copy "parts/joined-$n.mp4"
 
 # ---- 2. master the film to -14.0 LUFS integrated, true peak <= -1 dBTP ---------

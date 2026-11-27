@@ -43,7 +43,7 @@ from pathlib import Path
 # ----------------------------------------------------------------- constants
 
 PROP_LEFTOVERS = ["the iron"]
-FACE_MATCH = 0.34          # cosine floor; calibrated on scene 7 (Sal med .62, Mina med .49)
+FACE_MATCH = 0.34          # cosine floor; calibrated on real takes (the two leads' medians were .62 and .49)
 FACE_DET_MIN = 0.65        # buffalo_l det_score floor — below this it is a hand/object
 FACE_MARGIN = 0.15         # best minus second-best identity, else the face is ambiguous
 SET_OUTLIER_K = 2.5        # MAD multiplier for a set-drift flag
@@ -85,12 +85,32 @@ Return JSON only:
  "set":{{"plate":{{...}},"shot":{{...}}}},
  "props":["..."],
  "faults":[{{"type":"duplicate-person|extra-person|missing-person|door-count|wardrobe|set|prop|blocking",
-             "subject":"two or three words naming the thing, e.g. badge, second Sal, extra doorway, boots",
+             "subject":"two or three words naming the thing, e.g. badge, second figure, extra doorway, boots",
              "at_seconds":N,"what":"one sentence describing what is visibly wrong"}}]}}
 If nothing is wrong, faults is []. A fault must name something you can see."""
 
 # --------------------------------------------------------------------- utils
 
+
+def cast_names():
+    """Display names from cast.tsv — the QA gate should not know who is in the film."""
+    for base in (os.environ.get("AIV_DIR"), os.environ.get("AIV_SERIES")):
+        if not base:
+            continue
+        path = os.path.join(base, "cast.tsv")
+        if os.path.exists(path):
+            names = []
+            with open(path) as fh:
+                for line in fh:
+                    line = line.strip()
+                    if not line or line.startswith("#"):
+                        continue
+                    parts = [x.strip() for x in line.split("\t")]
+                    if len(parts) >= 2:
+                        names.append(parts[1])
+            if names:
+                return names
+    return []
 
 def run(cmd: list[str], **kw) -> subprocess.CompletedProcess:
     return subprocess.run(cmd, capture_output=True, text=True, **kw)
@@ -216,7 +236,7 @@ def lint(scene: Scene) -> list[dict]:
                                  "(side wall, ahead, front door), so the model is free to show all three",
                             fix="state which single door she touches and where the others sit behind camera"))
 
-        for name in ("Sal", "Mina"):
+        for name in cast_names():
             if name in text and f"@Image" not in text.split(name)[0][-80:]:
                 pass  # character block presence is checked by the vision lane
     return out

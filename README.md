@@ -1,7 +1,7 @@
 # ai-video-tools
 
-Every script that generates, builders, mixes, captions and quality-checks the
-**"Most Mornings"** AI-video series — kept apart from the footage.
+A data-driven pipeline for AI video scenes and films: every script that generates,
+builds, mixes, captions and quality-checks a cut, kept apart from the footage.
 
 The tools live here. The **footage, prompts, scores and cuts** live in the working
 tree `~/my-ai-video`. This repo is versioned; the working tree is data.
@@ -11,7 +11,7 @@ tree `~/my-ai-video`. This repo is versioned; the working tree is data.
 ```bash
 git clone <this repo> ai-video-tools && cd ai-video-tools
 python3 -m venv .venv && .venv/bin/python -m pip install -r requirements.txt
-./install.sh          # checks what is missing, then links the 37 aiv-* commands
+./install.sh          # checks what is missing, then links the 35 aiv-* commands
 ```
 
 `install.sh` looks for ffmpeg/ffprobe, a usable python3, this repo's venv, and the `asr`
@@ -202,7 +202,6 @@ scene/
   levels.py     the gain table, shared by every lane
   scores/       one score composition per album of episodes
 film/           the four-movement join, credits, captions
-docs/           design and decision records (tooling-decision/ is the open-source trial)
 ```
 
 ## Verified

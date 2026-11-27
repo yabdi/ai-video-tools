@@ -1,18 +1,22 @@
 #!/usr/bin/env bash
-# Cut the 19 review segments for one 90 s cut, from the cut's existing master.
+# Cut the review segments for one cut, from the cut's existing master.
 #
-#   aiv-film-segments [en|cn|ko]      default: en
+#   aiv-film-segments [en|cn|ko]        default: en
+#   AIV_FILM_CONF=film-180.conf aiv-film-segments en     # the 3-minute cut
 #
-# Segmentation lives HERE and only here: film/build.sh calls this script for its step 3,
-# so the boundaries have one implementation. That matters because the boundaries are not
-# the same three lists — the scene-2 half is derived from each language's own shot
-# durations, which differ per cut, and the scene-3 half is the 5 s grid from 30.000 s.
+# Everything about the film's shape comes from the manifest in the project folder
+# (film.conf by default): the segment names, the first movement's length, the grid step,
+# and where movement 1's shot list is. The repo holds no part of it.
 #
-# Why a separate command exists at all: before 2026-11-26 the only way to produce these
-# was to rebuild the master, so nobody regenerated them, they vanished from
-# 07_masters/, and aiv-verify reported a film cut as unverified for a reason that had
-# nothing to do with the picture. They are a delivery and review aid, not part of the
-# master, and cutting them must not touch the master.
+# Boundaries are not one list: the first movement is cut at its own measured shot ends
+# (capped at len1), and every movement after it is a fixed grid starting at len1. Each
+# language's first movement has different shot lengths, which is why the shot list is
+# per-cut and the names are not.
+#
+# Why a separate command exists: before 2026-11-26 the only way to produce segments was to
+# rebuild the master, so nobody regenerated them, they vanished from 07_masters/, and
+# aiv-verify failed a film cut for a reason that had nothing to do with the picture. They
+# are a delivery and review aid, not part of the master.
 set -euo pipefail
 # --- ai-video-tools prelude: find the repo, then work in the data folder ------
 AIV_REPO="${AIV_REPO:-$(d=$(dirname "$(readlink -f "${BASH_SOURCE[0]}")"); while [ "$d" != / ] && [ ! -f "$d/lib/common.sh" ]; do d=$(dirname "$d"); done; echo "$d")}"
@@ -20,38 +24,43 @@ AIV_REPO="${AIV_REPO:-$(d=$(dirname "$(readlink -f "${BASH_SOURCE[0]}")"); while
 aiv_load_project
 
 cut="${1:-en}"
-case "$cut" in
-  en) MASTER=../07_masters/take-her-home-en.mp4; SHOTS="../../scene 2/shots.txt";    SEG=../07_masters/segments-en ;;
-  cn) MASTER=../07_masters/take-her-home-cn.mp4; SHOTS="../../scene 2/shots-cn.txt"; SEG=../07_masters/segments-cn ;;
-  ko) MASTER=../07_masters/take-her-home-ko.mp4; SHOTS="../../scene 2/shots-ko.txt"; SEG=../07_masters/segments-ko ;;
-  *)  echo "usage: $0 [en|cn|ko]" >&2; exit 2 ;;
-esac
+CONF="${AIV_FILM_CONF:-film.conf}"
 
-[ -f "$MASTER" ] || { echo "missing master: $MASTER — build the cut first (aiv-film $cut)" >&2; exit 1; }
-[ -f "$SHOTS" ]  || { echo "missing shot list: $SHOTS — the scene-2 boundaries come from it" >&2; exit 1; }
+[ -f "$CONF" ] || { echo "missing $CONF — this folder has no film manifest" >&2; exit 1; }
 
-A_LEN=30.000      # movement I is exactly 30 s in every cut
-S_RUN=12          # movement II is 12 × 5 s
-S_LEN=5.000
+# keys: len1, grid_len, names
+conf_get() { sed -n "s/^$1=[[:space:]]*//p" "$CONF" | head -1; }
+LEN1="$(conf_get len1)"; GRID="$(conf_get grid_len)"; NAMES_FILE="$(conf_get names)"
+[ -n "$LEN1" ] && [ -n "$GRID" ] && [ -n "$NAMES_FILE" ] ||
+  { echo "$CONF needs len1=, grid_len= and names=" >&2; exit 1; }
+[ -f "$NAMES_FILE" ] || { echo "missing segment names: $NAMES_FILE" >&2; exit 1; }
 
-names=(cab run struggle bin hit shout hug
-       alley door backseat driving arrival stoop door-1b tea decline hallway wave close)
+# the one table row for this cut: cut, master, segment dir, boundary shots, movements
+row="$(awk -F'\t' -v c="$cut" '$1 == c' "$CONF" | head -1)"
+[ -n "$row" ] || { echo "cut '$cut' is not in $CONF" >&2; exit 1; }
+IFS=$'\t' read -r _ MASTER SEG SHOTS _MOVEMENTS <<< "$row"
 
-# boundaries: 0, then the running end of each scene-2 shot capped at 30, then 30 + 5k
+[ -f "$MASTER" ] || { echo "missing master: $MASTER — build the cut first" >&2; exit 1; }
+[ -f "$SHOTS" ]  || { echo "missing shot list: $SHOTS — movement 1's boundaries come from it" >&2; exit 1; }
+
+mapfile -t names < "$NAMES_FILE"
+[ "${#names[@]}" -gt 0 ] || { echo "$NAMES_FILE is empty" >&2; exit 1; }
+
+# boundaries: 0, then movement 1's running shot ends capped at len1, then len1 + k*grid
 bounds=(0)
 acc=0
 while read -r f; do
-  d="$(ffprobe -v error -show_entries format=duration -of csv=p=0 "../../scene 2/$f")"
-  acc="$(python3 -c "print(f'{min(float($acc) + float('$d'), float($A_LEN)):.3f}')")"
+  d="$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$(dirname "$SHOTS")/$f")"
+  acc="$(python3 -c "print(f'{min(float($acc) + float('$d'), float($LEN1)):.3f}')")"
   bounds+=("$acc")
 done < <(grep -o "file '[^']*'" "$SHOTS" | sed "s/file '//; s/'\$//")
-for k in $(seq 1 "$S_RUN"); do
-  bounds+=("$(python3 -c "print(f'{float($A_LEN) + $k * float($S_LEN):.3f}')")")
+m1="$((${#bounds[@]} - 1))"          # how many segments movement 1 accounts for
+for k in $(seq 1 $(( ${#names[@]} - m1 ))); do
+  bounds+=("$(python3 -c "print(f'{float($LEN1) + $k * float($GRID):.3f}')")")
 done
 
 if [ "${#bounds[@]}" -ne "$(( ${#names[@]} + 1 ))" ]; then
   echo "boundary count ${#bounds[@]} does not match ${#names[@]} segments + 1" >&2
-  echo "  scene-2 shot list gave $(( ${#bounds[@]} - S_RUN - 1 )) boundaries; expected 7" >&2
   exit 1
 fi
 
@@ -87,7 +96,7 @@ for s in "$SEG"/*.mp4; do
   fi
 done
 
-echo "segments: $n in $SEG ($cut)"
+echo "segments: $n in $SEG ($cut, $CONF)"
 if [ "$n" -ne "${#names[@]}" ] || [ "$bad" -gt 0 ]; then
   echo "expected ${#names[@]} non-empty segments, got $n ($bad empty)" >&2
   exit 1

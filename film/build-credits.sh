@@ -3,7 +3,7 @@
 #
 #   aiv-film-credits en    -> ../07_masters/most-mornings-credits-en.mp4
 #
-# Prepends a 3 s "MOST MORNINGS" card and appends a 3 s "THE END" card, both silent,
+# Prepends a 3 s series card (build.conf `series=`) and appends the end card, both silent,
 # clean serif over black. The picture is untouched — this only wraps it, so re-run it
 # after any re-master of the film (e.g. once the scene-5 fixes land).
 set -euo pipefail
@@ -11,6 +11,7 @@ set -euo pipefail
 AIV_REPO="${AIV_REPO:-$(d=$(dirname "$(readlink -f "${BASH_SOURCE[0]}")"); while [ "$d" != / ] && [ ! -f "$d/lib/common.sh" ]; do d=$(dirname "$d"); done; echo "$d")}"
 . "$AIV_REPO/lib/common.sh"
 aiv_load_project
+SERIES="$(aiv_series_name)"; SERIES_UP="${SERIES^^}"
 
 cut="${1:-en}"
 case "$cut" in
@@ -31,7 +32,7 @@ card() { # $1 text, $2 out
 }
 
 # --- 1. title cards (video only) ------------------------------------------------
-card "MOST MORNINGS" "$TMP/opening-v.mp4"
+card "$SERIES_UP" "$TMP/opening-v.mp4"
 card "THE END"       "$TMP/closing-v.mp4"
 
 # --- 2. re-wrap all three to identical streams (cards get silent audio) ---------

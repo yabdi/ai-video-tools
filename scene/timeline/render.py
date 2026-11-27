@@ -12,7 +12,7 @@ samples/<loc>.jpg (Image3).
 `--refs` overrides that set — a comma list of `sal`, `mina`, or any plate stem, and the
 order becomes Image1..ImageN. Pass ONLY the people who are actually in frame: a character
 left in the reference set gets rendered even when the prompt says they are off-screen or
-have already left (scene 7: an off-frame line grew a second pair of hands, and "Sal has
+have already left (an off-frame line grew a second pair of hands, and "she has
 gone" put him front and centre). Renumber the prompt's `@ImageN` blocks to match.
 """
 from __future__ import annotations
@@ -93,6 +93,33 @@ def b64(path: str) -> str:
     return f"data:{mime};base64," + base64.b64encode(open(path, "rb").read()).decode()
 
 
+
+def load_cast():
+    """role -> (display name, reference image), from cast.tsv in this project folder.
+
+    The cast is data, not code: a new character is a line in cast.tsv. Falls back to the
+    folders this repo grew up on when there is no cast.tsv, so an older project still
+    renders.
+    """
+    path = os.path.join(os.environ.get("AIV_DIR") or ".", "cast.tsv")
+    if os.path.exists(path):
+        table = {}
+        with open(path) as fh:
+            for line in fh:
+                line = line.strip()
+                if not line or line.startswith("#"):
+                    continue
+                parts = [x.strip() for x in line.split("\t")]
+                if len(parts) >= 2:
+                    role, display = parts[0], parts[1]
+                    ref = parts[2] if len(parts) > 2 and parts[2] else f"samples/{role}_ref.jpg"
+                    table[role] = (display, conf(f"ref_{role}", ref))
+        if table:
+            return table
+    sys.exit("no cast.tsv in this project — add one (role<TAB>display<TAB>reference), or "
+             "pass --refs explicitly")
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--shot", required=True)
@@ -119,16 +146,13 @@ def main() -> None:
         "resolution": args.resolution, "aspect_ratio": args.ratio,
     }
     if not args.no_refs:
+        table = load_cast()
         if args.refs:
-            table = {"sal": ("Sal", conf("ref_sal", "samples/sal_flat.jpg")),
-                     "mina": ("Mina", conf("ref_mina", "samples/mina_flat.jpg"))}
             refs = []
             for name in [x.strip() for x in args.refs.split(",") if x.strip()]:
                 refs.append(table.get(name, (name, f"samples/{name}_ref.jpg")))
         else:
-            refs = [("Sal", conf("ref_sal", "samples/sal_flat.jpg")),
-                    ("Mina", conf("ref_mina", "samples/mina_flat.jpg")),
-                    ("Plate", f"samples/{args.loc}_ref.jpg")]
+            refs = list(table.values()) + [("Plate", f"samples/{args.loc}_ref.jpg")]
         payload["image_references"] = [
             {"image_url": b64(os.path.join(SCENE, p)), "type": "subject", "ref_name": n}
             for n, p in refs]

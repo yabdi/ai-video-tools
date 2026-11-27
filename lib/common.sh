@@ -60,6 +60,14 @@ aiv_plugin_roots() {
   done
 }
 
+# aiv_series_name — the name on the title and share cards. Data, not code: build.conf
+# `series=`. Falls back to a neutral placeholder so a project without one still renders.
+aiv_series_name() {
+  local name
+  name="$(aiv_conf series 2>/dev/null || true)"
+  printf '%s\n' "${name:-TITLE}"
+}
+
 aiv_load_project() {
   aiv_load_repo
 
