@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# aiv-film-segments — cut the 19 review segments of one 90 s film cut, without
+# rebuilding the master. See film/segments.sh.
+set -euo pipefail
+AIV_REPO="${AIV_REPO:-$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)}"
+export AIV_REPO
+. "$AIV_REPO/lib/common.sh"
+aiv_load_project
+aiv_exec "segments.sh" "$@"

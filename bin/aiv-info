@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# aiv-info — print what aiv sees here: repo, python, profile
+# aiv-info — print what aiv sees here: repo, python, data dir, profile
 set -euo pipefail
 AIV_REPO="${AIV_REPO:-$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)}"
 export AIV_REPO
@@ -7,12 +7,44 @@ export AIV_REPO
 aiv_load_repo
 echo "repo      $AIV_REPO"
 echo "python    $AIV_PY"
-if [ -f "$PWD/.aiv" ]; then
-  profile="$(tr -d '[:space:]' < "$PWD/.aiv")"
-  echo "data dir  $PWD"
-  echo "profile   $profile"
-  echo "scripts   $AIV_REPO/$profile"
-  printf 'commands  '; ls "$AIV_REPO/$profile" | tr '\n' ' '; echo
+
+# Resolve the data folder exactly as aiv_load_project does: AIV_DIR wins, else the
+# cwd. Two deliberate differences from the loaders: this never dies when there is no
+# .aiv (reporting that is the job — you run aiv-info precisely when you are unsure
+# where you are), and it does not cd.
+#
+# Until 2026-11-26 it read $PWD/.aiv directly, so `AIV_DIR=… aiv-info` silently
+# reported "generic tools only" while every other command honoured AIV_DIR — a check
+# that appeared to pass while testing nothing.
+if [ -n "${AIV_DIR:-}" ]; then
+  data="$AIV_DIR"; origin=" (from AIV_DIR)"
 else
-  echo "data dir  $PWD  (no .aiv profile — generic tools only)"
+  data="$PWD"; origin=""
 fi
+echo "data dir  $data$origin"
+
+if [ ! -d "$data" ]; then
+  echo "aiv-info: AIV_DIR is set but no such directory exists" >&2
+  exit 1
+fi
+
+if [ ! -f "$data/.aiv" ]; then
+  echo "          no .aiv profile — generic tools only (run me inside a project folder, or set AIV_DIR)"
+  exit 0
+fi
+
+profile="$(tr -d '[:space:]' < "$data/.aiv")"
+if [ -z "$profile" ]; then
+  echo "aiv-info: $data/.aiv is empty — nothing can run here" >&2
+  exit 1
+fi
+if [ ! -d "$AIV_REPO/$profile" ]; then
+  echo "aiv-info: profile '$profile' is missing under $AIV_REPO" >&2
+  exit 1
+fi
+
+echo "profile   $profile"
+echo "scripts   $AIV_REPO/$profile"
+printf 'commands  '
+ls "$AIV_REPO/$profile" | tr '\n' ' '
+echo
