@@ -9,9 +9,46 @@ tree `~/my-ai-video`. This repo is versioned; the working tree is data.
 ## Install
 
 ```bash
-./install.sh          # links the aiv-* commands into ~/.local/bin
-aiv-info              # from inside a project folder: what lane am I in?
+git clone <this repo> ai-video-tools && cd ai-video-tools
+python3 -m venv .venv && .venv/bin/python -m pip install -r requirements.txt
+./install.sh          # checks what is missing, then links the 37 aiv-* commands
 ```
+
+`install.sh` looks for ffmpeg/ffprobe, a usable python3, this repo's venv, and the `asr`
+transcriber the verification lanes call. It links the commands either way but exits non-zero
+and names what is missing, so a broken setup fails loudly instead of half-working.
+
+**Prerequisites:** Linux or macOS, bash, ffmpeg/ffprobe on PATH, python 3.10+ (3.12 is what
+this was developed on). No GPU is needed to build, mix, caption or verify — only to *generate*.
+
+## Quickstart
+
+```bash
+cd examples/first-scene
+aiv-info                          # which lane am I in? -> scene/grid
+aiv-score --out score.wav --dur 10
+aiv-build                         # -> final.mp4 + segments/
+```
+
+That builds a two-shot scene from solid-colour clips in about ten seconds, exercising
+normalise -> concat -> mix -> master -> segment. Nothing in it needs an account. Replace
+`clips/` with your own takes to make it real; `examples/first-scene/README.md` lists what
+each data file is for.
+
+## What you need accounts for
+
+Building, mixing, captioning, verifying and segmenting are **local and free**. Generating
+footage is not — the generation tools call hosted APIs and each needs its own credential,
+read from a file and never printed:
+
+| Tool | Service | Credential |
+|---|---|---|
+| `aiv-generate` | QwenCloud / DashScope (Wan) | `~/.config/qwencloud/token` |
+| `aiv-render` | Venice (MiniMax) | `~/.config/venice/.env` |
+| `aiv-face`, `aiv-qa-tool` (vision pass) | Google Gemini | `~/.config/gemini/token` |
+
+Swapping in a different provider means editing the one `tools/` script for that lane; nothing
+else in the pipeline knows which service made a clip.
 
 ## Lanes, not one script per episode
 
@@ -62,7 +99,6 @@ tree changed no path logic inside them.
 | `scene 3`, `scene 4`, `scene 5` | `scene/grid` |
 | `scene 6`, `scene 7` | `scene/timeline` |
 | `Film/06_assembly` | `film` |
-| `adult/scene-01`, `adult/train` | `adult/scene-01`, `adult/train` |
 
 Run a command from inside the project folder, or point one at it:
 `AIV_DIR=~/my-ai-video/"scene 7" aiv-build cn`.
@@ -104,12 +140,7 @@ and no `levels.py`; the timeline lane has no `mkmix.py`.
 `aiv-generate` (Wan/QwenCloud) · `aiv-face` (Gemini) · `aiv-ref` (reference edits) ·
 `aiv-local` (LTX fallback, **different venv**) · `aiv-legacy` · `aiv-chain` ·
 `aiv-chain-diner` · `aiv-chain-scene5` (run these two from the working-tree root) ·
-`aiv-qa-tool` · `aiv-dataset`.
-
-### The adult branch (`adult/`)
-
-`aiv-adult-build` (from `adult/scene-01`) · `aiv-train`, `aiv-train-eval`,
-`aiv-train-bootstrap` (from `adult/train`; these run on the pod).
+`aiv-qa-tool`.
 
 ## Interpreters
 
@@ -117,7 +148,16 @@ and no `levels.py`; the timeline lane has no `mkmix.py`.
 |---|---|
 | Almost everything | `.venv` in this repo (`requirements.txt`) |
 | `aiv-local` | `~/.venvs/video` — torch + diffusers (`AIV_LOCAL_PY` overrides) |
-| `aiv-verify`, ASR passes | the global `asr` command in `~/.local/bin` |
+| `aiv-verify`, ASR passes | the `asr` command — [tools/asr.py](tools/asr.py) in this repo, with its own deps in [requirements-asr.txt](requirements-asr.txt) |
+
+`asr` is a single file: faster-whisper, prints the confidence numbers with each segment so
+you can tell invented speech from real speech. Install it into its own venv and put it on
+PATH, or point the lanes at any transcriber with the same CLI:
+
+```bash
+python3 -m venv ~/.venvs/asr && ~/.venvs/asr/bin/pip install -r requirements-asr.txt
+./install.sh --with-asr        # links tools/asr.py as `asr` in ~/.local/bin
+```
 
 ## Layout
 
@@ -125,7 +165,8 @@ and no `levels.py`; the timeline lane has no `mkmix.py`.
 bin/            the aiv-* commands (installed as symlinks)
 lib/common.sh   the prelude: repo, python, lane, cd into the data folder
 lib/aivconf.py  the one reader for build.conf, shared by the python builders
-tools/          generation, chaining, QA gate, dataset builder
+tools/          generation, chaining, QA gate, and asr.py (the transcriber)
+examples/       first-scene — the smallest project that builds
 scene/
   grid/         fixed-grid pipeline (3, 4, 5): build, render, levels, mix, verify
   timeline/     beats-to-speech pipeline (6, 7): build, render, subs, title, qa
@@ -133,7 +174,7 @@ scene/
   levels.py     the gain table, shared by every lane
   scores/       one score composition per album of episodes
 film/           the four-movement join, credits, captions
-adult/          LoRA branch: dataset, training, scene-01
+docs/           design and decision records (tooling-decision/ is the open-source trial)
 ```
 
 ## Verified
@@ -162,5 +203,14 @@ cuts now rebuild byte-identical to what shipped.
 
 ## Credentials
 
-Referenced, never printed or committed: QwenCloud `~/.config/qwencloud/token`,
-Gemini `~/.config/gemini/token`. Reference photos stay local.
+Referenced, never printed or committed. Each generation tool reads its own file:
+`~/.config/qwencloud/token`, `~/.config/venice/.env`, `~/.config/gemini/token`. Reference
+photos and footage stay local — nothing but the prompt and the reference images you choose
+to send leaves the machine.
+
+## Licence
+
+MIT — see [LICENSE](LICENSE). The *code* is yours to use, change and redistribute.
+
+That does not cover what it talks to: the hosted generation services have their own terms,
+and any model weights you run locally keep their own licences. Nothing here ships weights.

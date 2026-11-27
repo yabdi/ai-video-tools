@@ -93,6 +93,16 @@ def main():
     dur = a.dur
     cross = a.cross
 
+    # --dur used to move only the envelopes: N, t, L and R were sized from a module-level
+    # DUR = 60.0, so any other length raised "operands could not be broadcast". Rebind them
+    # here, which is what scene/scores/episode.py has always done.
+    global N, t, DUR
+    DUR = float(dur)
+    N = int(round(SR * DUR))
+    t = np.arange(N) / SR
+    L = np.zeros(N)
+    R = np.zeros(N)
+
     # --- room air -------------------------------------------------------
     air_l = band_noise(200, 5200, tilt=-0.2, seed=1)
     air_r = band_noise(200, 5200, tilt=-0.2, seed=2)

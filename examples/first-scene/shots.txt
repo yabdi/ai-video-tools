@@ -1,0 +1,2 @@
+file 'clips/s01-red.mp4'
+file 'clips/s02-blue.mp4'

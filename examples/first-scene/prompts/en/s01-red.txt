@@ -1,0 +1,2 @@
+A shot description goes here. The prompt is data: aiv-render reads prompts/en/<shot>.txt.
+This template ships solid-colour clips so the build can be tried without generating anything.

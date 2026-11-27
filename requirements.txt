@@ -1,17 +1,25 @@
-# Direct dependencies for the my-ai-video scripts — floors, not pins.
-# This is deliberately NOT a `pip freeze`: it names only what the code imports
-# (plus Pillow, installed on purpose for image work) and lets pip resolve the
-# transitive tree itself. Do not add the transitive packages here.
+# Direct dependencies for the aiv-* commands — floors, not pins.
 #
+# This is deliberately NOT a `pip freeze`: it names only what the code imports (plus
+# Pillow, which scene/timeline/whatsapp.py imports for the share card) and lets pip
+# resolve the transitive tree itself. Do not add the transitive packages here.
+#
+#   python3 -m venv .venv
 #   .venv/bin/python -m pip install -r requirements.txt
 #
-# For an exact replica of a working environment, `pip freeze` into a separate
-# lock file instead of widening this one.
+# Two lanes have their own interpreters and are NOT installed here:
 #
-# make_video_local.py (the local LTX-Video fallback) does NOT use this .venv — it
-# runs in ~/.venvs/video (torch cu126 + diffusers + transformers + bitsandbytes).
-# Do not add those here; see AGENTS.md / the ai-video skill.
+#   * tools/local.py (aiv-local, the local LTX-Video fallback) needs torch + diffusers
+#     and a machine that can hold them. See README "Interpreters".
+#   * the ASR tools (aiv-verify, aiv-levels, aiv-mix, aiv-subs) call the `asr` command.
+#     Its dependencies are in requirements-asr.txt, not here.
 
-google-genai>=3.3.0   # make_video.py, make_video_face.py (from google import genai)
-numpy>=2.5.4          # scene */analyze_audio.py, make_score.py, levels.py, mkmix.py
-Pillow>=13.0.0        # image work; no script imports it yet
+google-genai>=3.3.0          # tools/face.py, tools/qa.py, tools/legacy_make_video.py
+numpy>=2.5.4                 # the score composers, analyze_audio, levels, mkmix, qa
+Pillow>=13.0.0               # scene/timeline/whatsapp.py (the share card)
+
+# tools/qa.py — the continuity gate. cv2 and insightface are only needed for
+# `aiv-qa-tool`; the rest of the pipeline runs without them.
+opencv-python-headless>=5.1  # headless: no X11 needed on a server
+insightface>=2.1             # face re-ID (downloads its buffalo_l models on first use)
+onnxruntime>=1.32            # insightface's inference backend

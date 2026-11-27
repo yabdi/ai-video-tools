@@ -1,0 +1,12 @@
+# Dependencies for tools/asr.py — the `asr` command the verification lanes call.
+#
+#   python3 -m venv ~/.venvs/asr
+#   ~/.venvs/asr/bin/pip install -r requirements-asr.txt
+#   ln -s "$PWD/tools/asr.py" ~/.local/bin/asr      # or: ./install.sh --with-asr
+#
+# Kept out of requirements.txt because it pulls a CTranslate2/whisper tree (several
+# hundred MB plus model weights) that the mixing and building lanes never touch.
+# CPU works; a CUDA GPU makes it far faster and is what the transcription times in
+# this repo were measured on.
+
+faster-whisper>=1.1

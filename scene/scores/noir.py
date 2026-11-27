@@ -82,6 +82,16 @@ def main():
     a = ap.parse_args()
     dur, arrive = a.dur, a.arrive
 
+    # --dur used to move only the envelopes: N, t, L and R were sized from a module-level
+    # DUR = 60.0, so any other length raised "operands could not be broadcast". Rebind them
+    # here, which is what scene/scores/episode.py has always done.
+    global N, t, DUR
+    DUR = float(dur)
+    N = int(round(SR * DUR))
+    t = np.arange(N) / SR
+    L = np.zeros(N)
+    R = np.zeros(N)
+
     # --- rain bed -------------------------------------------------------
     rain_l = band_noise(320, 9500, tilt=-0.15, seed=1)
     rain_r = band_noise(320, 9500, tilt=-0.15, seed=2)

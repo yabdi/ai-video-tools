@@ -1,0 +1,1 @@
+Each shot has its own prompt file, named after the shot.

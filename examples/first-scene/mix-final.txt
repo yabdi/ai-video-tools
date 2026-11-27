@@ -1,0 +1,3 @@
+[0:a]volume=1.0[voice];
+[1:a]volume=0.25[music];
+[voice][music]amix=inputs=2:duration=first:dropout_transition=0[aout]

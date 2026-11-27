@@ -7,7 +7,7 @@
 #   aiv_load_project   also resolves the project profile, exports AIV_TOOLS (where that
 #                      project's scripts live) and cd's into the data directory.
 #
-# A project folder — a scene, Film/06_assembly, adult/scene-01 — holds the media,
+# A project folder — a scene, or Film/06_assembly — holds the media,
 # prompts and data files, plus a one-line `.aiv` file naming its script set:
 #
 #     $ cat ~/my-ai-video/"scene 7"/.aiv
