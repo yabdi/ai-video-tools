@@ -43,7 +43,7 @@ Baseline measurements and the candidate scoring sheet: [00-scorecard.md](00-scor
 | 3a | Can Castcut be driven **headlessly**? | **done, 2026-11-27 — no.** No clip endpoint exists; see below |
 | 3b | Engine A/B, fast recipe (distilled 4-step) | **done — fails.** See below |
 | 3c | Engine A/B, **dev model + CFG 3 + 20 steps** | **done — recovers, and is close.** See below |
-| 3d | Two-stage upscaler at 1280×704 | **inconclusive — my wiring, not the model.** See below |
+| 3d | Two-stage upscaler at 1280×704, image guide into stage 2 | **done — works, and is the best LTX result.** See below |
 | 4 | Audio A/B | not started |
 | 5 | Scene continuity, 7 shots (scene 5) | not started |
 | 6 | Reproduction + caption gate | not started |
@@ -413,35 +413,46 @@ What survives that is more useful than a yes/no:
   single-stage at 768×448. That is the remaining lever on picture quality, and it is the one
   thing that could still move P1 — ~30 min of work, no new download.
 
-## Phase 3d — the two-stage upscaler. Inconclusive, and the fault is mine
+## Phase 3d — the two-stage upscaler, done properly. It works.
 
-Built the blueprint's second stage: sample at 640×352, `LTXVLatentUpsampler` ×2 to 1280×704,
-refine with the blueprint's own 9-step schedule (`1.0, 0.99375, … 0.421875, 0.0`), dev model,
-CFG 3. One beat (`s27-ask`), **328.6 s including cold load**, output 1280×704.
+First attempt was inconclusive because my own wiring broke it: stage 2 got text-only
+conditioning and a sigma schedule starting at 1.0 (a full re-noise), so the refine pass
+regenerated from noise without the image binding and the ×2 latent upscale softened what was
+left. **It came out worse than single-stage — a graph bug, recorded as such.**
 
-**It came out worse than single-stage**, so it does not test the model:
+The fix is one node: `LTXVAddGuide` at frame 0, inserted between the latent upsampler and
+stage 2, with stage 2's guider driven from that guide's conditioning. Sample at 640×352,
+upscale ×2 to 1280×704, refine with the blueprint's own 9-step schedule, dev model, CFG 3.
 
 | | 3.0 s frame |
 |---|---|
-| published Venice | sharp, both faces right |
-| LTX distilled 4-step | the crowd collapse — see [3b](evidence/ab-s27-ask-published-top-ltx-bottom.png) |
-| **LTX dev, single stage 768×448** | **the best LTX result** — right pair, right room, [see 3c](evidence/dev-cmp-s27-published-top-dev-bottom.png) |
-| LTX dev, my two-stage 1280×704 | blurred, faces forced together, identity gone — [see it](evidence/s27-singlestage-vs-twostage.png) |
+| published Venice take | sharp, both faces right |
+| LTX single-stage, 768×448 | right pair and room, softer — [see](evidence/s27-singlestage-vs-twostage.png) |
+| **LTX two-stage + guide, 1280×704** | **both figures held, wardrobe and glasses correct, lamp and blinds right, visibly more detail than single-stage** — [three-way](evidence/s27-threeway-published-single-guided.png) |
 
-Diagnosis, from what the graph does: stage 2 was fed **text-only conditioning** (the
-`LTXVConditioning` outputs) with a sigma schedule that **starts at 1.0**, i.e. a full
-re-noise. So the refine pass regenerated the shot from noise without the image binding that
-stage 1 had, and the ×2 latent upscale then softened what was left. The blueprint almost
-certainly carries the **image-conditioned guidance** (`LTXVImgToVideo` outputs) and/or an
-`LTXVAddGuide` at frame 0 into stage 2 instead.
+**Wall clock: 350.4 s for one 5.8 s beat** — about 60× realtime, including cold model load;
+the single-stage dev beat was 88.2 s. Output 1280×704, 6.12 s.
 
-**So: no verdict on the upscaler, and the best evidence for LTX-2.5 remains 3c's
-single-stage dev result.** Doing it properly is ~30–45 minutes of graph work — carrying the
-image-conditioned positive/negative and a frame-0 guide into stage 2 — with no download and
-~$0.20 of pod time.
+**Verdict:** the guide is what carries identity through a refine, and with it the two-stage
+recipe produces a legitimate shot rather than a failure. It is still not the equal of the
+published take — the faces are plausible but not the actors, and the render is smoother than
+a Venice frame — so **P1 remains not-won**. But the gap is now "needs a re-take", not
+"cannot do it", which is the same place the incumbent lives.
 
-Three-way comparison: [s27 three-way](evidence/s27-threeway-published-distilled-twostage.png)
-(published · distilled · my two-stage).
+**Cost is the real objection.** 350 s per beat against ~$0.29 a hosted take, on a $0.59/h
+card, is 60× realtime: a 34-beat episode is ~3.3 hours of pod time (~$2) plus model-load
+overhead per session. Cheap for exploration, not for finishing.
+
+### Operational notes from this phase
+
+- **A fresh pod means no models.** The image ships weights on the persistent volume, not in
+  the image; a new pod re-downloads all of them (~36 GB here, ~25 min at 20–28 MB/s).
+- **Video Helper Suite does not register from a plain `git clone`** on this image — its
+  package directory is absent, so its nodes never appear. Core `CreateVideo` + `SaveVideo`
+  (format `auto`) works instead, at the cost of the audio mux.
+- **The A40 host can lose all free GPUs**, and a host-pinned persistent volume cannot start
+  anywhere else. That is why 3d ran on a replacement pod.
+- **The direct SSH port changes on every start** — re-read it from the pod before `scp`.
 
 ## Phases 3–8 — goal and gate, in order
 
