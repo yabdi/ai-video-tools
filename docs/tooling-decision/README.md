@@ -43,6 +43,7 @@ Baseline measurements and the candidate scoring sheet: [00-scorecard.md](00-scor
 | 3a | Can Castcut be driven **headlessly**? | **done, 2026-11-27 — no.** No clip endpoint exists; see below |
 | 3b | Engine A/B, fast recipe (distilled 4-step) | **done — fails.** See below |
 | 3c | Engine A/B, **dev model + CFG 3 + 20 steps** | **done — recovers, and is close.** See below |
+| 3d | Two-stage upscaler at 1280×704 | **inconclusive — my wiring, not the model.** See below |
 | 4 | Audio A/B | not started |
 | 5 | Scene continuity, 7 shots (scene 5) | not started |
 | 6 | Reproduction + caption gate | not started |
@@ -411,6 +412,36 @@ What survives that is more useful than a yes/no:
 - **The two-stage blueprint (latent upscaler, 1280×704) is still untested.** 3c ran
   single-stage at 768×448. That is the remaining lever on picture quality, and it is the one
   thing that could still move P1 — ~30 min of work, no new download.
+
+## Phase 3d — the two-stage upscaler. Inconclusive, and the fault is mine
+
+Built the blueprint's second stage: sample at 640×352, `LTXVLatentUpsampler` ×2 to 1280×704,
+refine with the blueprint's own 9-step schedule (`1.0, 0.99375, … 0.421875, 0.0`), dev model,
+CFG 3. One beat (`s27-ask`), **328.6 s including cold load**, output 1280×704.
+
+**It came out worse than single-stage**, so it does not test the model:
+
+| | 3.0 s frame |
+|---|---|
+| published Venice | sharp, both faces right |
+| LTX distilled 4-step | the crowd collapse — see [3b](evidence/ab-s27-ask-published-top-ltx-bottom.png) |
+| **LTX dev, single stage 768×448** | **the best LTX result** — right pair, right room, [see 3c](evidence/dev-cmp-s27-published-top-dev-bottom.png) |
+| LTX dev, my two-stage 1280×704 | blurred, faces forced together, identity gone — [see it](evidence/s27-singlestage-vs-twostage.png) |
+
+Diagnosis, from what the graph does: stage 2 was fed **text-only conditioning** (the
+`LTXVConditioning` outputs) with a sigma schedule that **starts at 1.0**, i.e. a full
+re-noise. So the refine pass regenerated the shot from noise without the image binding that
+stage 1 had, and the ×2 latent upscale then softened what was left. The blueprint almost
+certainly carries the **image-conditioned guidance** (`LTXVImgToVideo` outputs) and/or an
+`LTXVAddGuide` at frame 0 into stage 2 instead.
+
+**So: no verdict on the upscaler, and the best evidence for LTX-2.5 remains 3c's
+single-stage dev result.** Doing it properly is ~30–45 minutes of graph work — carrying the
+image-conditioned positive/negative and a frame-0 guide into stage 2 — with no download and
+~$0.20 of pod time.
+
+Three-way comparison: [s27 three-way](evidence/s27-threeway-published-distilled-twostage.png)
+(published · distilled · my two-stage).
 
 ## Phases 3–8 — goal and gate, in order
 
