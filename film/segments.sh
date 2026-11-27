@@ -24,6 +24,15 @@ AIV_REPO="${AIV_REPO:-$(d=$(dirname "$(readlink -f "${BASH_SOURCE[0]}")"); while
 aiv_load_project
 
 cut="${1:-en}"
+
+# Segments are English-only (policy 2026-11-27). A localised cut still gets built and
+# mastered, but it ships a caption text file instead of a review set: nobody was watching
+# the cn/ko segments, and each set is ~39 MB of derived media that regenerates in seconds.
+case "$cut" in
+  en) ;;
+  *) echo "$0: segments are English-only — '$cut' ships a caption file instead" >&2; exit 2 ;;
+esac
+
 CONF="${AIV_FILM_CONF:-film.conf}"
 
 [ -f "$CONF" ] || { echo "missing $CONF — this folder has no film manifest" >&2; exit 1; }

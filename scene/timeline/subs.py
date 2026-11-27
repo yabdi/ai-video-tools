@@ -7,11 +7,13 @@ transcript of it. Both the original and the translation are laid on the same tim
 so an `en` track on the Mandarin cut is a translation of the same beats at the same
 moments.
 
-    python3 subs.py --lang en              # English cut  -> .en.srt
-    python3 subs.py --lang cn              # Mandarin cut -> .zh.srt + .en.srt
-    python3 subs.py --lang cn --offset 3   # the titled masters (3 s card first)
+    python3 subs.py                        # the English cut -> .en.srt
+    python3 subs.py --offset 3             # a titled master (3 s card first)
 
-Writes subtitles/most-mornings-episode-<n>-<cut>.<lang>.srt  (n from build.conf)
+Captions are English-only. Other languages are served by the platform's own translation of
+this same file, so there is nothing to generate for them here.
+
+Writes subtitles/<series>-episode-<n>-<cut>.<lang>.srt  (series and n from build.conf)
 """
 import argparse
 import json
@@ -20,7 +22,6 @@ import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from mkprompts_cn import LINES as ZH  # noqa: E402
 # build.conf lives in the project folder (the prelude cd's there); aivconf is in lib/
 sys.path.insert(0, os.path.join(os.environ.get("AIV_REPO", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")), "lib"))
 from aivconf import conf  # noqa: E402
@@ -67,15 +68,10 @@ def rows(beats_file, cut):
         clip, start, _dur = line.rstrip("\n").split("\t")
         base = base_of(clip)
         offset = float(start)
-        en = en_lines(base)
-        if cut == "cn":
-            if base not in ZH:
-                continue
-            orig = [t for _w, _n, t in ZH[base]]
-        else:
-            if not en:
-                continue
-            orig, en = en, []
+        orig = en_lines(base)
+        if not orig:
+            continue
+        en = []
         sp = spans_of(clip)
         if not sp:
             continue
@@ -109,7 +105,7 @@ def write(path, rows, idx):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--lang", default="cn", choices=["en", "cn"])
+    ap.add_argument("--lang", default="en", choices=["en"])
     ap.add_argument("--offset", type=float, default=0.0)
     args = ap.parse_args()
 
@@ -124,7 +120,8 @@ def main():
         rs = [(a + args.offset, b + args.offset, o, e) for a, b, o, e in rs]
 
     os.makedirs("subtitles", exist_ok=True)
-    stem = f"subtitles/most-mornings-episode-{conf('episode')}-{cut}"
+    series = (conf("series") or "film").lower().replace(" ", "-")
+    stem = f"subtitles/{series}-episode-{conf('episode')}-{cut}"
     if cut == "cn":
         n1 = write(stem + ".zh.srt", rs, 0)
         n2 = write(stem + ".en.srt", rs, 1)

@@ -164,7 +164,7 @@ the profile (`adult/scene-01/` for the profile `adult/scene-01`).
 | `aiv-room` | build the room-tone bed |
 | `aiv-analyze <clip>` | measure a clip's audio |
 | `aiv-timeline` | cut beats to speech → `beats.tsv` |
-| `aiv-subs` | both caption tracks from word timings |
+| `aiv-subs [--offset s]` | the English caption file (SRT) from word timings |
 | `aiv-title [en\|cn]` | wrap a cut in its episode card (`episode=` numbers it) |
 | `aiv-prompts`, `aiv-prompts-cn` | regenerate the prompt files for every beat |
 | `aiv-whatsapp` | the WhatsApp share copy |
@@ -178,8 +178,9 @@ and no `levels.py`; the timeline lane has no `mkmix.py`.
 
 `aiv-build [en|cn|ko]` (the 90 s cut, from `film.conf`) · `aiv-film [en|cn|ko]` (the same
 builder on `film-180.conf`, the four-movement 3:05 cut) · `aiv-film-credits` (series card +
-THE END) · `aiv-film-segments [en|cn|ko]` (re-cut review segments from an existing master,
-without rebuilding it) · `aiv-subs-cn` · `aiv-film-burn` · `aiv-film-verify`.
+THE END) · `aiv-film-segments` (re-cut the English review segments from an existing master,
+without rebuilding it — **English only by policy**: a localised cut ships the caption file
+instead, which the platform translates) · `aiv-film-burn` · `aiv-film-verify`.
 `AIV_FILM_CONF` picks the manifest for any of them.
 
 **The film is data.** The manifest in the assembly folder carries the shape:

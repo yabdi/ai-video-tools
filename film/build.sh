@@ -107,6 +107,10 @@ ffmpeg -v error -y -i "parts/joined-$n.mp4" \
 # 2026-11-26 this block was inline, which meant the only way to make segments was to
 # rebuild the film; they therefore went missing from 07_masters/ and aiv-verify reported
 # every film cut as unverified for a reason unrelated to the picture.
-"$AIV_REPO/film/segments.sh" "$n"
+if [ "$cut" = en ]; then
+  "$AIV_REPO/film/segments.sh" "$n"
+else
+  echo "segments: skipped — English-only; the $cut cut ships a caption text file"
+fi
 
 ffprobe -v error -show_entries format=duration,size -of default=nw=1 "$out"
