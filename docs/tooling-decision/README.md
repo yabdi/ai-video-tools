@@ -41,7 +41,8 @@ Baseline measurements and the candidate scoring sheet: [00-scorecard.md](00-scor
 | 2a | Castcut local boot, no GPU | **done** — boots in 12–15 s, 4 node packs identified, 47 GB model set measured |
 | 2b | Pod: install, weights, one clip | **done** — all four gates pass; 12.2 s warm per clip, see below |
 | 3a | Can Castcut be driven **headlessly**? | **done, 2026-11-27 — no.** No clip endpoint exists; see below |
-| 3b | Beat A/B — the **engine** (LTX-2.5 vs the published takes) | **done, 2026-11-27 — fails at the fast recipe.** See below |
+| 3b | Engine A/B, fast recipe (distilled 4-step) | **done — fails.** See below |
+| 3c | Engine A/B, **dev model + CFG 3 + 20 steps** | **done — recovers, and is close.** See below |
 | 4 | Audio A/B | not started |
 | 5 | Scene continuity, 7 shots (scene 5) | not started |
 | 6 | Reproduction + caption gate | not started |
@@ -371,6 +372,45 @@ short session — roughly **1 hour and $0.60**.
 **Standing after 3a + 3b:** the two outcomes that survive are *hybrid in reverse* (keep
 `aiv-*`, treat Castcut as a manual toy) and *reject + swap generation* — and the second one
 now needs its own evidence before it can be claimed.
+
+## Phase 3c — the honest recipe. Result: it recovers, and it is close
+
+Same three beats, same conditioning frames and prompts, two variables changed: the
+**non-distilled `dev` transformer** (int8, 21 GB) and **CFG 3** (so the negative prompt
+actually engages), at **20 steps** via `LTXVScheduler` instead of the distilled 4-step
+schedule. Wall clock: **176.5 s cold, 88.2 s per beat warm** — 4× the distilled cost.
+
+| Beat | Distilled 4-step (3b) | Dev + CFG 3 + 20 steps (3c) |
+|---|---|---|
+| `s01-door` | different man, different flat | **the right hallway** — peeling walls, yellow doorway, coat hooks — right action, right bag; face close but not exact, silver chain missing |
+| `s13-wd40` | valve became a chrome tap, room became outdoors | **the right room and the right white column radiator**, NYC night through the blinds, WD-40 can present — but the **can lies on the radiator while the hand grips air above it** |
+| `s27-ask` | **total collapse** — a crowd with raised hands | **fully recovered** — Sal and Mina on the couch, her head leaning, the lamp, the blinds, the navy robe |
+
+Evidence: [s01](evidence/dev-cmp-s01-published-top-dev-bottom.png) ·
+[s13](evidence/dev-cmp-s13-published-top-dev-bottom.png) ·
+[s27](evidence/dev-cmp-s27-published-top-dev-bottom.png) (top = published Venice take,
+bottom = LTX-2.5 dev).
+
+**So the collapse in 3b was a guidance problem, not a model ceiling.** At CFG 3 the dev
+model holds set, wardrobe and object identity across all three beats; what it still misses
+is *contact* — a hand on a can, a face that is exactly the actor — which is precisely the
+class of fault the incumbent has too (38 critical continuity faults, 15 re-shoots, 1.65
+takes per shot).
+
+**Verdict on P1 as measured:** LTX-2.5 does not *win* the A/B. The published Venice takes are
+crisper and hold identity better; LTX at its honest recipe is in the same league but needs
+the same re-take discipline, at 88 s per 5.8 s beat (~15× realtime on an A40) rather than
+~$0.29 a take. So the plan's rule applies — **P1 not won → do not switch the generation
+lane.**
+
+What survives that is more useful than a yes/no:
+
+- **The open engine is viable for drafts and iteration**, at ~21 s a beat on the cheap recipe
+  and ~88 s on the honest one, versus a hosted per-take fee. That is a real change to how a
+  scene gets explored, even if finals stay on Venice.
+- **The two-stage blueprint (latent upscaler, 1280×704) is still untested.** 3c ran
+  single-stage at 768×448. That is the remaining lever on picture quality, and it is the one
+  thing that could still move P1 — ~30 min of work, no new download.
 
 ## Phases 3–8 — goal and gate, in order
 
