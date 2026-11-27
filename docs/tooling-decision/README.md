@@ -48,7 +48,7 @@ Baseline measurements and the candidate scoring sheet: [00-scorecard.md](00-scor
 | 5 | Scene continuity, 7 shots (scene 5) | not started |
 | 6 | Reproduction + caption gate | not started |
 | 7 | Re-take economics | not started |
-| 8 | Decide + write the decision record (`.docx` for markup) | not started |
+| 8 | Decide + write the decision record | **done** — [08-decision-record.md](08-decision-record.md) · [.docx](08-decision-record.docx) |
 
 Budget: **spent $1.687** in total, measured from Runpod billing rather than estimated —
 24 Nov–26 Nov **$0.2226**, 27 Nov **$1.4644**. Of that, **$1.0707 was GPU and $0.6163 was
@@ -468,6 +468,20 @@ Ordering rationale: 3 is the cheapest way to lose (look is the one thing no amou
 fixes); 4 and 5 are the two failure modes these tools admit to in their own docs; 6 is the
 only phase that can force the hybrid outcome; 7 answers the question actually asked on a
 Tuesday; 8 turns it into a decision instead of an opinion.
+
+## Phase 8 — the decision, written
+
+The record is [08-decision-record.md](08-decision-record.md), and
+[08-decision-record.docx](08-decision-record.docx) is the same content generated for markup
+via `md2docx` — markdown stays the source of truth, the `.docx` is the artifact. It carries
+the recommendation, the phase table, the P1–P7 evidence with what was *not* tested, why three
+of the four outcomes died, the drafting-engine upgrade, the spend, and three `ACTION:` markers
+for the genuinely open items.
+
+**Decision: keep `ai-video-tools`.** The replacement was rejected — first on operability
+(3a), then on quality and cost (3b–3d). What the trial leaves behind: a proven reference set,
+a verifier that can fail, one segments implementation, and a measured answer to the
+open-weights question.
 
 ## Remaining phases — sequence and duration
 
