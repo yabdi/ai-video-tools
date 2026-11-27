@@ -41,7 +41,7 @@ Baseline measurements and the candidate scoring sheet: [00-scorecard.md](00-scor
 | 2a | Castcut local boot, no GPU | **done** — boots in 12–15 s, 4 node packs identified, 47 GB model set measured |
 | 2b | Pod: install, weights, one clip | **done** — all four gates pass; 12.2 s warm per clip, see below |
 | 3a | Can Castcut be driven **headlessly**? | **done, 2026-11-27 — no.** No clip endpoint exists; see below |
-| 3b | Beat A/B — the **engine** (LTX-2.5 vs the published takes) | not started |
+| 3b | Beat A/B — the **engine** (LTX-2.5 vs the published takes) | **done, 2026-11-27 — fails at the fast recipe.** See below |
 | 4 | Audio A/B | not started |
 | 5 | Scene continuity, 7 shots (scene 5) | not started |
 | 6 | Reproduction + caption gate | not started |
@@ -336,6 +336,42 @@ So the live outcomes narrow to:
 
 Phase 3 therefore splits. **3a is answered; 3b is the quality question that survives it.**
 
+## Phase 3b — the engine A/B. Result: fails at the fast recipe
+
+Three scene-7 beats rendered on LTX-2.5 with **the published take's own first frame as the
+conditioning image**, so only the model differs: `s01-door` (wide, one figure entering),
+`s13-wd40` (hands-only insert), `s27-ask` (close, two figures). Prompt = each beat's own
+prompt with the `@ImageN` reference blocks stripped. Recipe: distilled transformer int8,
+`ManualSigmas 0.85/0.725/0.4219/0`, `euler_ancestral`, **768×448, 145 frames, 25 fps, CFG 1**.
+Wall clock: **117 s cold, 21.1 s per beat warm**.
+
+| Beat | What LTX-2.5 did | Verdict |
+|---|---|---|
+| `s01-door` | Right action — a man enters with the tool bag — but **a different man** by 3 s, and the flat has changed: bluer walls, different furniture, no silver chain | **fail** on identity and set |
+| `s13-wd40` | Hands, a spray can, spraying — but the **radiator valve became a chrome tap**, the room became a bluish exterior, and a long white streak crosses the frame | **fail** on object fidelity |
+| `s27-ask` | **Total collapse: a crowd of people with raised hands.** Nothing from the prompt or the conditioning frame survives | **fail** |
+
+Evidence: [s01](evidence/ab-s01-door-published-top-ltx-bottom.png) ·
+[s13](evidence/ab-s13-wd40-published-top-ltx-bottom.png) ·
+[s27](evidence/ab-s27-ask-published-top-ltx-bottom.png) (top = published Venice take,
+bottom = LTX-2.5). Clips filed alongside.
+
+**What this does and does not say.** It is a fair test of the *recipe we could run cheaply*:
+the distilled 4-step model, one stage, 768×448, CFG 1. What it does **not** test is
+LTX-2.5's ceiling — the blueprint's own pipeline is **two-stage with the latent upscaler**,
+and the repo also ships a **non-distilled `dev` transformer (bf16)** where CFG above 1
+actually engages. Note that CFG 1 means the negative prompt does nothing, which is a
+plausible partial cause of the `s27-ask` collapse.
+
+So the honest finding: **the fast recipe is not production-grade for these shots**, and
+switching generation on it would be a regression. Whether the dev model at higher steps and
+CFG closes the gap is **untested and testable**: ~20 GB more download, a recipe change, one
+short session — roughly **1 hour and $0.60**.
+
+**Standing after 3a + 3b:** the two outcomes that survive are *hybrid in reverse* (keep
+`aiv-*`, treat Castcut as a manual toy) and *reject + swap generation* — and the second one
+now needs its own evidence before it can be claimed.
+
 ## Phases 3–8 — goal and gate, in order
 
 | # | Goal | What it verifies | Cost |
@@ -361,7 +397,8 @@ RUNNING, and the A40 bills **$0.59/h**.
 | Phase | What it does | Pod time | Cost | Wall clock |
 |---|---|---|---|---|
 | **3a** | Headless rendering through Castcut — *answered, no* | 27 min | $0.27 | **done** |
-| **3b** | Beat A/B — LTX-2.5 vs the published Venice takes, **conditioned on the same first frame** | 30–45 min | $0.30–0.45 | 1–1.5 h |
+| **3b** | Engine A/B on the fast recipe — *answered: fails* | 40 min | $0.39 | **done** |
+| **3c** | LTX-2.5 ceiling — dev bf16 transformer, two-stage + upscaler, CFG > 1 | 45–60 min | $0.45–0.60 | 1–1.5 h |
 | **4** | Audio A/B — ASR round-trip WER vs baseline, listen to LTX's native audio, does the duck graph still have work | +15–30 min (same session) | $0.15–0.30 | 1–1.5 h |
 | **5** | Scene continuity — scene 5's 7 shots through Castcut's casting layer, InsightFace drift | 1–1.5 h | $0.60–0.90 | 2–3 h |
 | **6** | Reproduction + caption gate — strict `aiv-verify` on its master, sidecar SRT graded C1–C5/C7 | ~30 min | ~$0.30 | 1.5 h |
