@@ -50,12 +50,11 @@ Baseline measurements and the candidate scoring sheet: [00-scorecard.md](00-scor
 | 7 | Re-take economics | not started |
 | 8 | Decide + write the decision record (`.docx` for markup) | not started |
 
-Budget: **spent ~$0.59** (Phase 2b ~32 min, Phase 3a ~27 min; A40 48 GB, secure, $0.59/h).
-**Remaining: ~$1.50–2.50** of pod time for Phases 3b–7 — see
-[Remaining phases](#remaining-phases--sequence-and-duration). (Revised 2026-11-27: the 4090
-this plan was built around went out of stock before 2b, hence the A40.) Open Cinema Studio was dropped to read-only on
-2026-11-26 under the amended triage rule. The minimal model set is 47 GB, measured from
-Castcut's own catalog in Phase 2a, not the 40–80 GB first estimated.
+Budget: **spent $1.687** in total, measured from Runpod billing rather than estimated —
+24 Nov–26 Nov **$0.2226**, 27 Nov **$1.4644**. Of that, **$1.0707 was GPU and $0.6163 was
+disk**: the persistent volumes billed while the pods were stopped, which is 37% of the whole
+trial and the clearest argument for terminating rather than parking a pod. Both pods and
+their volumes are now deleted; `list-pods` returns empty.
 
 ## Phase 1.5 — the instrument check
 
