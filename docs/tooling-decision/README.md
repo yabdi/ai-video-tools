@@ -40,15 +40,16 @@ Baseline measurements and the candidate scoring sheet: [00-scorecard.md](00-scor
 | 1.6 | Re-verify the reference cuts under the **strict** gate | **done** — all four scene cuts and all three film cuts PASS, see below |
 | 2a | Castcut local boot, no GPU | **done** — boots in 12–15 s, 4 node packs identified, 47 GB model set measured |
 | 2b | Pod: install, weights, one clip | **done** — all four gates pass; 12.2 s warm per clip, see below |
-| 3 | Beat A/B — Castcut (Tier 1) | not started |
+| 3a | Can Castcut be driven **headlessly**? | **done, 2026-11-27 — no.** No clip endpoint exists; see below |
+| 3b | Beat A/B — the **engine** (LTX-2.5 vs the published takes) | not started |
 | 4 | Audio A/B | not started |
 | 5 | Scene continuity, 7 shots (scene 5) | not started |
 | 6 | Reproduction + caption gate | not started |
 | 7 | Re-take economics | not started |
 | 8 | Decide + write the decision record (`.docx` for markup) | not started |
 
-Budget: **spent $0.32** on Phase 2b (A40 48 GB, secure, $0.59/h, ~32 min across two
-sessions). **Remaining: ~$2.50–3.50** of pod time for Phases 3–7 — see
+Budget: **spent ~$0.59** (Phase 2b ~32 min, Phase 3a ~27 min; A40 48 GB, secure, $0.59/h).
+**Remaining: ~$1.50–2.50** of pod time for Phases 3b–7 — see
 [Remaining phases](#remaining-phases--sequence-and-duration). (Revised 2026-11-27: the 4090
 this plan was built around went out of stock before 2b, hence the A40.) Open Cinema Studio was dropped to read-only on
 2026-11-26 under the amended triage rule. The minimal model set is 47 GB, measured from
@@ -299,6 +300,42 @@ with `~/.ssh/runpod_wan`. The persistent volume is host-pinned, so a restart nee
 free in EU-SE-1, and storage bills while stopped — **its rate is not covered by any read in
 this record**.
 
+## Phase 3a — can Castcut be driven headlessly? Answered: no
+
+Read 2026-11-27 against the running app on the pod. The full POST surface is **188 routes**
+(`src/app/api/**/route.ts`). The ones that could plausibly render a clip, and what they
+actually do:
+
+| Route | What it is |
+|---|---|
+| `compose`, `generate`, `duo` | **stills** — `subjectMode`, hints, styles, `model` |
+| `video-prompt` | writes a *prompt* for a video from an image/action/camera — and **requires an LLM** |
+| `scene-runs` | `writeSceneRun(scope, body.run)` — **persists** a `SceneRun`; it does not render it |
+| `comfyui/jobs` | queues a graph you already built — no graph builder behind it |
+
+`SceneRun` (`src/lib/day/scene-run.ts`) carries `castId` and `items: SceneRunItem[]`, so a
+run can only reference **Cast and Scene objects that already exist**, and those are
+internal TypeScript types with no create endpoint documented. `docs/http-api.md` documents
+prompt tools and ComfyUI admin only — **no clip endpoint anywhere**.
+
+**Verdict: Castcut is a human workbench, not a pipeline component.** Rendering a clip
+headlessly means fabricating Cast → Scene → Run through its internal data model, and its
+prompt path wants an LLM we do not have on the pod. Within a bounded trial that is not
+worth attempting, and more importantly it is *decision-relevant on its own*: this repo's
+whole value is being data-driven, CLI-invoked and byte-reproducible. Anything that needs a
+browser tab and a person is a different kind of tool.
+
+**What this does to the decision rule.** "Adopt" and the original "hybrid — adopt as the
+front end" both assumed Castcut could be driven. It cannot, except by a human in a browser.
+So the live outcomes narrow to:
+
+- **hybrid in the other direction** — keep `aiv-*` as the pipeline, keep Castcut as a manual
+  exploration toy, or
+- **reject + keep the repo, swap only generation** to open weights (which is exactly what
+  3b now tests).
+
+Phase 3 therefore splits. **3a is answered; 3b is the quality question that survives it.**
+
 ## Phases 3–8 — goal and gate, in order
 
 | # | Goal | What it verifies | Cost |
@@ -323,26 +360,27 @@ RUNNING, and the A40 bills **$0.59/h**.
 
 | Phase | What it does | Pod time | Cost | Wall clock |
 |---|---|---|---|---|
-| **3** | Beat A/B through **Castcut's own builder** — 3 scene-7 beats vs the published Venice takes, blind | 1.5–3 h | $0.90–1.80 | **2–4 h** (highly variable) |
+| **3a** | Headless rendering through Castcut — *answered, no* | 27 min | $0.27 | **done** |
+| **3b** | Beat A/B — LTX-2.5 vs the published Venice takes, **conditioned on the same first frame** | 30–45 min | $0.30–0.45 | 1–1.5 h |
 | **4** | Audio A/B — ASR round-trip WER vs baseline, listen to LTX's native audio, does the duck graph still have work | +15–30 min (same session) | $0.15–0.30 | 1–1.5 h |
 | **5** | Scene continuity — scene 5's 7 shots through Castcut's casting layer, InsightFace drift | 1–1.5 h | $0.60–0.90 | 2–3 h |
 | **6** | Reproduction + caption gate — strict `aiv-verify` on its master, sidecar SRT graded C1–C5/C7 | ~30 min | ~$0.30 | 1.5 h |
 | **7** | Re-take economics — one line changed → new master; does `gains.tsv` port | ~30 min | ~$0.30 | 1.5 h |
 | **8** | Decide under the registered rule, write the `.docx` | none | — | 1.5 h |
 
-**Totals: ~4–6 hours of pod time ($2.50–3.50) across 2–3 sessions, ~10–14 hours of
+**Totals from here: ~3–4 hours of pod time ($1.50–2.50) across 2 sessions, ~7–9 hours of
 agent work, plus ~1.5 hours of your time** (the blind A/B, the listening pass, and the
-final read).
+final read). Phase 3a is spent: 27 minutes, $0.27, and it removed the largest unknown.
 
 Three things the numbers say that the plan did not expect:
 
 - **GPU time is not the cost.** Six beats plus a seven-shot sequence is minutes of
   sampling. The estimate is dominated by *integration* — driving Castcut's undocumented
   HTTP API, which is TypeScript-internal and has no CLI.
-- **Phase 3 is the long pole and the most uncertain.** It is simultaneously the gate that
-  decides the trial and the first thing that exercises Castcut's own render path. If its
-  builder resists, that is the **hybrid outcome** arriving early, and it costs under an
-  hour and under a dollar to discover.
+- **Phase 3a already paid for itself.** The trial's biggest unknown was "can this thing be
+  driven", and 27 minutes and $0.27 answered it: it cannot. That is the *hybrid-or-reject*
+  outcome arriving early, and it moved the remaining question from "which workbench" to
+  "is the open engine good enough" — which is cheaper to answer and is what 3b does.
 - **Every phase after 3 shrinks.** 4 shares 3's session with models warm; 6 and 7 are
   mostly local CPU; 8 touches no hardware.
 
