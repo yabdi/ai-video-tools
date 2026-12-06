@@ -313,7 +313,8 @@ does not show).
 The continuity gate works here too, because it reads the cast and the cut table rather
 than the drama's naming: with a `cast.tsv` (role, display, plate) and the `cuts.tsv` the
 build writes, `aiv-qa-tool --scene . --all --no-vision` re-identifies faces against the
-plates and flags a duplicate or a stranger per shot — free, local, no model call.
+plates and flags a duplicate or a stranger per shot — free, local, no model call, and
+about ten minutes for forty shots on a laptop CPU.
 
 ## Adding an episode
 

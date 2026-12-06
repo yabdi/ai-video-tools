@@ -803,6 +803,12 @@ def main() -> int:
     scene = Scene(Path(a.scene), clip=a.clip, shot=a.shot)
     if not scene.beats:
         sys.exit(f"no shots found in {a.scene}")
+    if not any(scene.prompt(b["shot"]) for b in scene.beats):
+        # Silently treating every shot as prompt-less made the lint lane find nothing and
+        # the crowd rule flag every guest (measured 2026-12-06 on a project whose prompts
+        # were one directory away). Say it rather than produce a report that looks clean.
+        print(f"qa: no prompts found under {a.scene}/prompts/ — the lint lane and the "
+              f"prompt-based rules cannot run", file=sys.stderr)
 
     do_all = a.all or not (a.lint or a.cv or a.vision)
     rows: list[dict] = []
