@@ -1,0 +1,154 @@
+#!/usr/bin/env python3
+"""render_all.py — render every take a music cut needs, N at a time, resuming.
+
+    aiv-render-all                     # every shot missing or too short, 8 at a time
+    aiv-render-all -j 4                # fewer in flight (the queue is the limit)
+    aiv-render-all --shot s07 --force  # one take, even though it exists
+    aiv-render-all --check             # what would be rendered, no calls
+
+Why this exists next to aiv-render: a music video is 30–50 takes, and one at a time at
+2–7 minutes each is an afternoon. This runs a pool, logs per shot, retries a transient
+failure, and — the part that matters — checks the file that landed. A take can arrive
+truncated (4.6 s where 8 s was asked); a frame sheet will not tell you, so each output's
+duration is probed before it counts as done.
+"""
+import argparse
+import concurrent.futures
+import os
+import re
+import subprocess
+import sys
+import time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+REPO = os.environ.get("AIV_REPO") or os.path.dirname(os.path.dirname(HERE))
+PY = os.environ.get("AIV_PY") or sys.executable
+
+
+def conf(key, default=None):
+    if os.path.exists("build.conf"):
+        for line in open("build.conf"):
+            line = line.strip()
+            if line.startswith("#") or "=" not in line:
+                continue
+            k, v = line.split("=", 1)
+            if k.strip() == key:
+                return re.sub(r"\s+#.*$", "", v).strip()
+    return default
+
+
+def shots():
+    """[(shot, take_seconds or None)] — shots.tsv may carry a third column overrides."""
+    rows = []
+    for line in open("shots.tsv"):
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        parts = line.split("\t") if "\t" in line else line.split()
+        secs = float(parts[2]) if len(parts) > 2 else None
+        rows.append((parts[0], secs))
+    return rows
+
+
+def refs_for(shot):
+    if not os.path.exists("refs.tsv"):
+        return []
+    for line in open("refs.tsv"):
+        parts = line.rstrip("\n").split("\t")
+        if parts and parts[0] == shot:
+            return parts[1].split() if len(parts) > 1 else []
+    return []
+
+
+def probe(path):
+    try:
+        out = subprocess.run(
+            ["ffprobe", "-v", "error", "-show_entries", "format=duration",
+             "-of", "csv=p=0", path], capture_output=True, text=True, timeout=30)
+        return float(out.stdout.strip())
+    except (ValueError, subprocess.TimeoutExpired):
+        return 0.0
+
+
+def good(path, need):
+    return os.path.getsize(path) >= 100_000 and probe(path) >= need - 0.15
+
+
+def render(shot, duration, resolution, ratio, model):
+    out = f"clips/{shot}.mp4"
+    need = float(duration)
+    if good(out, need):
+        return shot, True, "present"
+
+    args = [PY, f"{REPO}/tools/generate.py"]
+    for plate in refs_for(shot):
+        args += ["--image", plate]
+    args += ["--model", model, "--prompt-file", f"prompts/{shot}.txt",
+             "--duration", str(duration), "--resolution", resolution,
+             "--ratio", ratio, "--no-audio", "--out", out,
+             "--poll", "10", "--retries", "5"]
+
+    log = f"logs/render-{shot}.log"
+    for attempt in (1, 2, 3):
+        with open(log, "a") as lf:
+            lf.write(f"\n==== attempt {attempt} {time.strftime('%H:%M:%S')} ====\n")
+            rc = subprocess.run(args, stdout=lf, stderr=subprocess.STDOUT,
+                                timeout=2400).returncode
+        if rc == 0 and good(out, need):
+            return shot, True, f"ok (attempt {attempt})"
+        time.sleep(20)
+    return shot, False, "failed"
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__,
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("-j", "--jobs", type=int, default=int(conf("jobs", 8)))
+    ap.add_argument("--shot", action="append", help="only this shot (repeatable)")
+    ap.add_argument("--force", action="store_true", help="re-render even if present")
+    ap.add_argument("--check", action="store_true", help="list the plan, render nothing")
+    args = ap.parse_args()
+
+    duration = conf("duration", 8)
+    resolution = conf("resolution", "720P")
+    ratio = conf("ratio", "16:9")
+    model = conf("model", "wan3.0-video")
+    need = float(duration)
+    table = dict(shots())
+    todo = [s for s, _ in shots() if not args.shot or s in args.shot]
+    if not args.force:
+        todo = [s for s in todo if not good(f"clips/{s}.mp4", table[s] or need)]
+
+    if args.check:
+        for s in todo:
+            plates = refs_for(s)
+            secs = table[s] or need
+            print(f"{s:10s} {secs:>4g}s  {' '.join(plates) or '(no references — text to video)'}")
+        print(f"{len(todo)} to render at {resolution} {ratio}")
+        return
+
+    if not todo:
+        print("render-all: every take is present and long enough")
+        return
+
+    os.makedirs("clips", exist_ok=True)
+    os.makedirs("logs", exist_ok=True)
+    print(f"render-all: {len(todo)} takes, {args.jobs} at a time, "
+          f"{duration}s {resolution} {ratio} via {model}")
+    ok, bad = 0, []
+    with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, args.jobs)) as ex:
+        futs = {ex.submit(render, s, table[s] or duration, resolution, ratio, model): s
+                for s in todo}
+        for f in concurrent.futures.as_completed(futs):
+            shot, fine, msg = f.result()
+            print(f"[{time.strftime('%H:%M:%S')}] {shot}: {msg}")
+            if fine:
+                ok += 1
+            else:
+                bad.append(shot)
+    print(f"render-all: {ok} ok, {len(bad)} failed" + (f" {bad}" if bad else ""))
+    sys.exit(1 if bad else 0)
+
+
+if __name__ == "__main__":
+    main()

@@ -133,6 +133,9 @@ aiv_conf() {
   local key="$1" def="${2:-}" v
   v="$(awk -F'=' -v k="$key" '$1==k{sub(/^[^=]*=/,""); print; exit}' \
         "$AIV_DIR/build.conf" 2>/dev/null)"
+  # an inline comment is a comment: `punch=0.85   # why` must read as 0.85, not as the
+  # whole tail — three lanes' builders and the python helpers all go through here
+  v="$(printf '%s' "$v" | sed -e 's/[[:space:]]\+#.*$//' -e 's/[[:space:]]*$//')"
   printf '%s' "${v:-$def}"
 }
 

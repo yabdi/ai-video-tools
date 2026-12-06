@@ -16,8 +16,10 @@ import base64
 import json
 import mimetypes
 import os
+import socket
 import sys
 import time
+import urllib.parse
 import urllib.request
 
 BASE = "https://ap-southeast-1.maas.qwencloudapi.com/api/v1"
@@ -38,6 +40,56 @@ def token() -> str:
 
 
 RETRY_STATUS = {408, 425, 429, 500, 502, 503, 504}
+
+# --- reachable-address pinning ------------------------------------------------------
+# The QwenCloud host publishes two A records, and one of them intermittently black-holes
+# new TCP connections. urllib then sits in SYN-SENT for its full timeout, so a submit can
+# take minutes and fail without ever reaching the API (measured 2026-12-05: one of three
+# test renders never left the machine, twice). Probing both addresses and handing urllib
+# only the one that answers makes a submit instant, and the probe result is cached so it
+# costs one connect every minute at most.
+_HOST = urllib.parse.urlparse(BASE).hostname
+_PIN = {"at": 0.0, "addrs": []}
+_ORIG_GAI = socket.getaddrinfo
+
+
+def _probe(sockaddr, timeout=1.5):
+    s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    s.settimeout(timeout)
+    try:
+        s.connect(sockaddr)
+        return True
+    except OSError:
+        return False
+    finally:
+        s.close()
+
+
+def _reachable(host, port):
+    now = time.time()
+    if _PIN["addrs"] and now - _PIN["at"] < 60:
+        return _PIN["addrs"]
+    try:
+        infos = _ORIG_GAI(host, port, socket.AF_INET, socket.SOCK_STREAM)
+    except OSError:
+        return []
+    good = [i for i in infos if _probe(i[4])]
+    if good:
+        _PIN["at"] = now
+        _PIN["addrs"] = good
+    return good
+
+
+def _pin_getaddrinfo(host, port, *args, **kwargs):
+    if host == _HOST:
+        good = _reachable(host, port or 443)
+        if good:
+            return good
+    return _ORIG_GAI(host, port, *args, **kwargs)
+
+
+socket.getaddrinfo = _pin_getaddrinfo
+
 RETRIES = 3  # set from --retries in main()
 
 

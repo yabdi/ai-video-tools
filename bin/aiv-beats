@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# aiv-beats — find the bar grid of the song and write beats.conf
+set -euo pipefail
+AIV_REPO="${AIV_REPO:-$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)}"
+export AIV_REPO
+. "$AIV_REPO/lib/common.sh"
+aiv_load_project
+aiv_exec "beats.py" "$@"

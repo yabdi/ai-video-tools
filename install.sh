@@ -96,5 +96,6 @@ if [ "$missing" -gt 0 ]; then
   echo "install.sh: $missing required thing(s) missing (above). Commands are linked, but will fail." >&2
   exit 1
 fi
-echo "Ready. Try the template:"
+echo "Ready. Try the templates:"
 echo "  cd examples/first-scene && aiv-info && aiv-score && aiv-build"
+echo "  cd examples/music-loop && ./make-demo.sh && aiv-beats && aiv-build"

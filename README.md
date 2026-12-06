@@ -11,7 +11,7 @@ tree `~/my-ai-video`. This repo is versioned; the working tree is data.
 ```bash
 git clone <this repo> ai-video-tools && cd ai-video-tools
 python3 -m venv .venv && .venv/bin/python -m pip install -r requirements.txt
-./install.sh          # checks what is missing, then links the 35 aiv-* commands
+./install.sh          # checks what is missing, then links the 37 aiv-* commands
 ```
 
 `install.sh` looks for ffmpeg/ffprobe, a usable python3, this repo's venv, and the `asr`
@@ -60,6 +60,7 @@ project folder**:
 |---|---|---|
 | `scene/grid` | scenes 3, 4, 5 | every shot exactly `shot_len` (5 s), so the boundaries ARE the segments |
 | `scene/timeline` | scenes 6, 7 | beats cut to speech; lengths come from `beats.tsv` |
+| `scene/music` | music videos | cuts sit on the song's bar grid; the song is the only audio |
 | `scene/wan-legacy` | scene 2 | the alley: direct concat, separate voice track, 3 cuts |
 
 Shared by all lanes: `scene/levels.py` (the gain table) and `scene/scores/` (one file
@@ -73,6 +74,8 @@ per score, chosen per episode — `alley`, `noir`, `morning`, `episode`).
 | numbers | — | `build.conf` — `shot_len`, `score`, `room`, `episode`, `target`, `cap`, `score_gen`, `ref_sal`, `ref_mina` |
 | per-beat gain | `aiv-levels` | `gains.tsv` (key, gain, the measured line) |
 | segment labels | — | `names.txt` (grid lane) |
+| the beat grid | `aiv-beats` | `beats.conf` (`bpm`, `phase`, `bar`, `bars`) |
+| the cut list | `plan.py` | `shots.tsv` (`shot TAB bars`, music lane) |
 | shot references | `aiv-render` | `refs.tsv` (shot → images in Image-N order) |
 | graphs | — | `shots*.txt`, `mix-*.txt`, `beats*.tsv` |
 | score composition | `scene/scores/*.py` | selected by `build.conf` `score_gen=` |
@@ -98,6 +101,7 @@ tree changed no path logic inside them.
 | `scene 2` | `scene/wan-legacy` |
 | `scene 3`, `scene 4`, `scene 5` | `scene/grid` |
 | `scene 6`, `scene 7` | `scene/timeline` |
+| a music video | `scene/music` |
 | `Film/06_assembly` | `film` |
 
 Run a command from inside the project folder, or point one at it:
@@ -114,6 +118,8 @@ Run a command from inside the project folder, or point one at it:
 | `refs.tsv` | which reference plates each shot gets |
 | `cast.tsv` | role → display name → reference plate (read by `aiv-render`, `aiv-qa-tool`) |
 | `mix-final.txt` | the ffmpeg filter graph that mixes picture audio with the score |
+| `shots.tsv` | the music lane's cut list: `shot` TAB `bars`, in order |
+| `beats.conf` | the music lane's grid, written by `aiv-beats` |
 | `film.conf` | a film's movements, for the `film` lane (see below) |
 
 The cast and the series name are data for the same reason the numbers are: a new character
@@ -168,6 +174,8 @@ the profile (`adult/scene-01/` for the profile `adult/scene-01`).
 | `aiv-title [en\|cn]` | wrap a cut in its episode card (`episode=` numbers it) |
 | `aiv-prompts`, `aiv-prompts-cn` | regenerate the prompt files for every beat |
 | `aiv-whatsapp` | the WhatsApp share copy |
+| `aiv-beats` | find the song's bar grid → `beats.conf` (music lane) |
+| `aiv-render-all [-j N]` | render every missing take, resumable, duration-checked (music lane) |
 | `aiv-verify` | probe → decode → loudness → frame sheet → ASR |
 | `aiv-qa [cut\|take <clip>\|free]` | continuity gate before publishing |
 
@@ -228,10 +236,11 @@ bin/            the aiv-* commands (installed as symlinks)
 lib/common.sh   the prelude: repo, python, lane, cd into the data folder
 lib/aivconf.py  the one reader for build.conf, shared by the python builders
 tools/          generation, chaining, QA gate, and asr.py (the transcriber)
-examples/       first-scene — the smallest project that builds
+examples/       first-scene (smallest project that builds), music-loop (the music lane)
 scene/
   grid/         fixed-grid pipeline (3, 4, 5): build, render, levels, mix, verify
   timeline/     beats-to-speech pipeline (6, 7): build, render, subs, title, qa
+  music/        bar-grid music videos: beats, plan, build, render-all, verify
   wan-legacy/   scene 2's original pipeline
   levels.py     the gain table, shared by every lane
   scores/       one score composition per album of episodes
@@ -255,9 +264,56 @@ published cn cuts could no longer be reproduced (the pre-refactor code produced 
 same wrong audio). `aiv-levels --write` measured the cn takes into `gains.tsv`, and both
 cuts now rebuild byte-identical to what shipped.
 
+## The music lane — cuts on the song, not on a shot length
+
+`scene/music` builds a music video: the picture is cut to the song's bar grid, the song is
+the only audio, and there is no dialogue to level, no score to synthesise and no ducking
+to graph. It exists because the grid lane's fixed `shot_len` cannot hold a musical grid
+(126 BPM in 4/4 is 1.905 s a bar, 134.62 BPM is 1.783) and its mix stage is built around
+native dialogue.
+
+```bash
+cd examples/music-loop
+./make-demo.sh      # three 8 s takes + a 24 s click track at exactly 120 BPM
+aiv-beats           # -> 120.0 BPM, bar 2.000 s, writes beats.conf
+aiv-build           # -> final.mp4 + one segment per cut
+aiv-verify          # decode, loudness, every take long enough, frame sheet
+```
+
+| File | Holds |
+|---|---|
+| `build.conf` | `song=`, `punch=`, `split_bars=`, `target=`, `peak=`, `grade=`, `fade_*`, `duration=`, `resolution=` |
+| `beats.conf` | written by `aiv-beats`: `bpm= phase= bar= bars=` |
+| `shots.tsv` | `<shot> TAB <bars>` — the cut list, in order; an optional third column is the take length to render (a 2-bar insert can be a 4 s take) |
+| `refs.tsv` | `<shot> TAB <plate> <plate>` — Image-N order, only the people in frame |
+| `prompts/<shot>.txt` | one prompt per shot; a music video has no line to re-shoot |
+| `clips/<shot>.mp4` | one take per shot |
+
+`plan.py` turns the bar counts into cut times from the first downbeat (cut 0 is time 0,
+cut *n* is `phase + Σbars × bar`), splits each shot into `split_bars` chunks with the
+second chunk punched in (`punch=0.85`), so consecutive cuts read as two camera angles
+rather than a repeated take. Every segment gets the same grade — that is what makes
+separately rendered takes look like one film — then the concat is a stream copy and the
+song is mastered underneath: static gain to `target=`, a true-peak limiter at `peak=`,
+fades at both ends, and one measured correction pass, because peak-limited material
+lands under the target by a fraction of a unit.
+
+`aiv-beats` estimates tempo from the **phase coherence** of the transients — not a pulse
+sum, which prefers double tempo, and not an autocorrelation peak, which is too broad to
+resolve 1 % on a 4-minute track — and resolves the octave against a broad prior around
+120 BPM. It prints that coherence: below ~0.15 the grid is a guess, and `--bpm`/`--phase`
+are there to be set by hand. `plan.py` then refuses a shot list that does not add up to
+the song within one bar, so a wrong grid is caught before an encoding pass, not after.
+
+Generation is the same `aiv-generate` as everywhere else: `aiv-render <shot>` for one
+take, `aiv-render-all` for the pool (default 8 in flight, resumable, per-take retry, and a
+duration probe on every file that lands — a truncated take is the failure a frame sheet
+does not show).
+
 ## Adding an episode
 
-1. `mkdir ~/my-ai-video/"scene 8"`, write its `.aiv` (`scene/grid` or `scene/timeline`).
+1. `mkdir ~/my-ai-video/"scene 8"`, write its `.aiv` (`scene/grid`, `scene/timeline` or
+   `scene/music`).
 2. Add `build.conf` with its numbers, `shots.txt` + `prompts/en/`, `clips/`.
 3. `aiv-mix` (or write `mix-*.txt`), `aiv-levels --write`, then `aiv-build`.
 4. Timeline episodes also need `aiv-timeline` first; grid episodes need `names.txt`.
