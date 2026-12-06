@@ -60,6 +60,37 @@ def refs_for(shot):
     return []
 
 
+def price(model, res):
+    """USD per second from lib/prices.tsv (a dated snapshot), or 0.0 when unknown."""
+    path = os.path.join(REPO, "lib", "prices.tsv")
+    try:
+        for line in open(path):
+            if line.startswith("#") or not line.strip():
+                continue
+            m, r, usd = line.rstrip("\n").split("\t")[:3]
+            if m == model and r == res:
+                return float(usd)
+    except FileNotFoundError:
+        pass
+    return 0.0
+
+
+def pick_model(conf_model, conf_res, refs):
+    """auto: the cheapest model that can hold the shot.
+
+    Wan 2.2 is $0.02/s at 480P but takes ONE image, as a first frame — it cannot hold
+    several reference faces, so a shot with more than one plate stays on Wan 3.0.
+    """
+    if conf_model and conf_model != "auto":
+        return conf_model, conf_res
+    if refs:
+        # a plate is an identity reference, not a first frame: Wan 2.2's i2v would
+        # animate the studio plate instead of holding the face, so reference work stays
+        # on Wan 3.0's reference images
+        return "wan3.0-video", conf_res
+    return "wan2.2-t2v-plus", "480P"
+
+
 def probe(path):
     try:
         out = subprocess.run(
@@ -112,7 +143,8 @@ def main():
     duration = conf("duration", 8)
     resolution = conf("resolution", "720P")
     ratio = conf("ratio", "16:9")
-    model = conf("model", "wan3.0-video")
+    model_conf = conf("model", "auto")
+    res_conf = conf("resolution", "720P")
     need = float(duration)
     table = dict(shots())
     todo = [s for s, _ in shots() if not args.shot or s in args.shot]
@@ -120,11 +152,19 @@ def main():
         todo = [s for s in todo if not good(f"clips/{s}.mp4", table[s] or need)]
 
     if args.check:
+        total = 0.0
         for s in todo:
             plates = refs_for(s)
             secs = table[s] or need
-            print(f"{s:10s} {secs:>4g}s  {' '.join(plates) or '(no references — text to video)'}")
-        print(f"{len(todo)} to render at {resolution} {ratio}")
+            m, r = pick_model(model_conf, res_conf, plates)
+            # Wan 2.2 is fixed 5 s whatever is asked for, so that is what it bills
+            billable = min(secs, 5) if m.startswith("wan2.2") else secs
+            usd = price(m, r) * billable
+            total += usd
+            print(f"{s:10s} {secs:>4g}s  {m:28s} {r:5s} ≈${usd:.2f}  "
+                  f"{' '.join(plates) or '(no references — text to video)'}")
+        print(f"{len(todo)} to render, ≈${total:.2f} total")
+        return
         return
 
     missing_prompts = [s for s in todo if not os.path.exists(f"prompts/{s}.txt")]
@@ -139,12 +179,20 @@ def main():
 
     os.makedirs("clips", exist_ok=True)
     os.makedirs("logs", exist_ok=True)
-    print(f"render-all: {len(todo)} takes, {args.jobs} at a time, "
-          f"{duration}s {resolution} {ratio} via {model}")
+    print(f"render-all: {len(todo)} takes, {args.jobs} at a time, {ratio}")
     ok, bad = 0, []
     with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, args.jobs)) as ex:
-        futs = {ex.submit(render, s, table[s] or duration, resolution, ratio, model): s
-                for s in todo}
+        jobs = {}
+        for s in todo:
+            m, r = pick_model(model_conf, res_conf, refs_for(s))
+            jobs[s] = (m, r, table[s] or float(duration))
+        est = sum(price(m, r) * (min(secs, 5) if m.startswith("wan2.2") else secs)
+                  for m, r, secs in jobs.values())
+        if est:
+            print(f"render-all: estimate ≈${est:.2f} "
+                  f"({len(jobs)} takes; lib/prices.tsv is a dated snapshot)")
+        futs = {ex.submit(render, s, secs, r, ratio, m): s
+                for s, (m, r, secs) in jobs.items()}
         for f in concurrent.futures.as_completed(futs):
             shot, fine, msg = f.result()
             print(f"[{time.strftime('%H:%M:%S')}] {shot}: {msg}")

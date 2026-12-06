@@ -139,6 +139,14 @@ aiv_conf() {
   printf '%s' "${v:-$def}"
 }
 
+# aiv_price <model> <resolution> — USD per second from lib/prices.tsv, or empty.
+# A dated snapshot for printing an estimate before a batch; never a substitute for the
+# provider's own quote.
+aiv_price() {
+  awk -F'\t' -v m="$1" -v r="$2" '!/^#/ && $1==m && $2==r {print $3; exit}' \
+    "$AIV_REPO/lib/prices.tsv" 2>/dev/null
+}
+
 # aiv_gain <beat> — the per-beat static gain from gains.tsv (default 0dB). The table
 # is data, not code: aiv-levels --write regenerates it after a re-take.
 aiv_gain() {

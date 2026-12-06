@@ -152,9 +152,14 @@ def main() -> None:
     ap.add_argument("--prompt", default=None)
     ap.add_argument("--prompt-file", default=None)
     ap.add_argument("--model", default="wan3.0-video")
-    ap.add_argument("--duration", type=int, default=5, help="2-30 seconds, or -1 for smart")
+    ap.add_argument("--duration", default="5",
+                    help='2-30 seconds, -1 for smart, or "auto" to omit the field — Wan 2.2 '
+                         'accepts only its fixed 5 s and rejects any duration it is sent')
     ap.add_argument("--resolution", default="720P", choices=["480P", "720P", "1080P"])
     ap.add_argument("--ratio", default="16:9")
+    ap.add_argument("--size", help='exact WxH as the API spells it ("832*480"). Wan 2.2 prices '
+                                   '480P at $0.02/s and 1080P at $0.10/s, and ignores '
+                                   'resolution= for some models — pass this to be sure')
     ap.add_argument("--audio", dest="audio", action="store_true", default=True)
     ap.add_argument("--no-audio", dest="audio", action="store_false")
     ap.add_argument("--prompt-extend", action="store_true", default=False,
@@ -185,11 +190,18 @@ def main() -> None:
         "parameters": {
             "resolution": args.resolution,
             "ratio": args.ratio,
-            "duration": args.duration,
             "audio": args.audio,
             "prompt_extend": args.prompt_extend,
         },
     }
+    # "auto" leaves duration out entirely: Wan 2.2's API rejects the field
+    # ("duration customization is not supported") and always returns its fixed 5 s.
+    if str(args.duration).lower() not in ("auto", ""):
+        payload["parameters"]["duration"] = int(args.duration)
+    if args.size:
+        payload["parameters"]["size"] = args.size
+        payload["parameters"].pop("resolution", None)
+        payload["parameters"].pop("ratio", None)
     if args.seed is not None:
         payload["parameters"]["seed"] = args.seed
     if args.image:

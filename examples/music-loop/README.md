@@ -36,6 +36,8 @@ checkout stays small: run the script once after cloning.
   bar, and `aiv-build` says so plainly if it does not.
 * `build.conf` `song=` — point it at a real track, run `aiv-beats`, and read the coherence
   it prints. Below about 0.15 the tempo is a guess: set `bpm=` and `phase=` by hand.
+* `model=auto` (the default) spends the least that can hold each shot: no plate → Wan 2.2
+  480P, plates → Wan 3.0 720P. `aiv-render-all --check` shows the estimate first.
 * `clips/` — drop in takes rendered with `aiv-render` / `aiv-render-all`, one per shot id.
 * `cast.tsv` (optional) — `role TAB display name TAB plate`; `aiv-qa-tool` uses it to
   re-identify faces per shot. Without it the gate only lints and checks frame jumps.

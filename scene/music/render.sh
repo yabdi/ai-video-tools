@@ -19,7 +19,7 @@ shot="${1:?shot name, e.g. s07 (or --check)}"
 DURATION="$(aiv_conf duration 8)"
 RES="$(aiv_conf resolution 720P)"
 RATIO="$(aiv_conf ratio 16:9)"
-MODEL="$(aiv_conf model wan3.0-video)"
+MODEL="$(aiv_conf model auto)"
 
 if [ "$shot" = "--check" ]; then
   while read -r s _bars; do
@@ -35,6 +35,29 @@ prompt="prompts/$shot.txt"
 [ -f "$prompt" ] || aiv_die "no prompt: $prompt"
 refs_line="$(awk -F'\t' -v k="$shot" '$1==k{print $2; exit}' refs.tsv 2>/dev/null)"
 out="${2:-clips/$shot.mp4}"
+
+# model=auto: the cheapest model that can hold this shot. A shot with no plate (aerial,
+# insert, crowd) has nothing to keep consistent, so it goes to Wan 2.2 text-to-video at
+# 480P ($0.02/s). A shot with a plate is identity work: Wan 2.2 takes one image as a FIRST
+# FRAME, which would animate the studio plate, so it stays on Wan 3.0's references. Pin
+# model=/resolution= to override.
+if [ "$MODEL" = "auto" ]; then
+  n_refs=$(awk -v s="$refs_line" 'BEGIN{print s==""?0:split(s,a," ")}')
+  if [ "$n_refs" -gt 0 ]; then
+    MODEL="wan3.0-video"; RES="$(aiv_conf resolution 720P)"
+  else
+    MODEL="wan2.2-t2v-plus"; RES="480P"
+    aiv_conf size >/dev/null && SIZE_ARG="$(aiv_conf size)"
+  fi
+  [ -n "${SIZE_ARG:-}" ] || SIZE_ARG=""
+fi
+price="$(aiv_price "$MODEL" "$RES")"
+if [ -n "$price" ]; then
+  # Wan 2.2 is fixed 5 s, whatever duration was asked for
+  BILLED="$DURATION"
+  case "$MODEL" in wan2.2-*) [ "$DURATION" -gt 5 ] && BILLED=5 ;; esac
+  echo "$shot: $MODEL $RES ${BILLED}s ≈ \$$(awk -v p="$price" -v d="$BILLED" 'BEGIN{printf "%.2f", p*d}')"
+fi
 
 mkdir -p clips logs
 args=()

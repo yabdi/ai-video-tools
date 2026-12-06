@@ -310,6 +310,17 @@ take, `aiv-render-all` for the pool (default 8 in flight, resumable, per-take re
 duration probe on every file that lands — a truncated take is the failure a frame sheet
 does not show).
 
+`model=auto` is the default and it is a cost rule: a shot with **no plate** (aerial,
+insert, crowd) has nothing to keep consistent, so it renders on `wan2.2-t2v-plus` at 480P
+($0.02/s, fixed 5 s); a shot **with** a plate is identity work and stays on Wan 3.0's
+reference images ($0.07/s at 720P). `aiv-render-all --check` prints the model, resolution
+and cost per take from `lib/prices.tsv` — a dated snapshot, not a quote. Pin `model=` and
+`resolution=` in `build.conf` to override.
+
+One Wan 2.2 gotcha worth the README line: it rejects a `duration` field and picks its own
+resolution, so the cheap call is `aiv-generate --model wan2.2-t2v-plus --size 832*480
+--duration auto`. Without `--size` it returns 1080P and bills $0.10/s.
+
 The continuity gate works here too, because it reads the cast and the cut table rather
 than the drama's naming: with a `cast.tsv` (role, display, plate) and the `cuts.tsv` the
 build writes, `aiv-qa-tool --scene . --all --no-vision` re-identifies faces against the

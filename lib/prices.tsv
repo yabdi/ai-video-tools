@@ -1,0 +1,12 @@
+# model<TAB>resolution<TAB>USD per second<TAB>verified
+# A dated snapshot, not a live quote — used only to print an estimate before a batch.
+# Re-verify before trusting a number in a decision; /video/quote is authoritative on Venice.
+wan2.2-t2v-plus	480P	0.02	2026-12-06
+wan2.2-i2v-plus	480P	0.02	2026-12-06
+wan3.0-video	720P	0.07	2026-12-06
+wan3.0-video	480P	0.04	2026-12-06
+wan-2-2-enhanced-image-to-video	480P	0.04	2026-12-06
+wan-2-2-enhanced-image-to-video	720P	0.08	2026-12-06
+wan-2-7-reference-to-video	720P	0.072	2026-12-06
+minimax-h3-chili-image-to-video	768P	0.035	2026-12-06
+grok-imagine-1-5-lite-image-to-video	720P	0.038	2026-12-06
