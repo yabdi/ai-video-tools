@@ -93,6 +93,18 @@ if [ -f cuts.tsv ] && [ -n "$SONG" ]; then
   done < cuts.tsv
 fi
 
+# ---- 3b. the master is as long as the song --------------------------------------
+if [ -n "$SONG" ] && [ -f "$SONG" ]; then
+  sd="$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$SONG" < /dev/null)"
+  md="$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$OUT" < /dev/null)"
+  if awk -v a="$md" -v b="$sd" 'BEGIN{d=a-b; if(d<0)d=-d; exit !(d>0.5)}'; then
+    fails+=("duration")
+    say "-- duration: master ${md}s vs song ${sd}s — more than 0.5 s apart"
+  else
+    say "-- duration: master ${md}s, song ${sd}s   ok"
+  fi
+fi
+
 # ---- 4. segments + a frame sheet ---------------------------------------------------
 shots="$(grep -vcE '^[[:space:]]*(#|$)' shots.tsv || true)"
 segs="$(find "$SEGDIR" -name '*.mp4' 2>/dev/null | wc -l)"

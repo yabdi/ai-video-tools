@@ -40,13 +40,19 @@ def load_mono(path: str) -> tuple[array.array, float]:
         subprocess.run(
             ["ffmpeg", "-v", "error", "-y", "-i", path, "-vn",
              "-ac", "1", "-ar", str(SR), "-c:a", "pcm_s16le", tmp_path],
-            check=True,
-        )
+            check=True, capture_output=True, text=True)
         with wave.open(tmp_path) as w:
             n = w.getnframes()
             data = array.array("h")
             data.frombytes(w.readframes(n))
         return data, len(data) / SR
+    except FileNotFoundError:
+        raise SystemExit("aiv-beats: ffmpeg is not on PATH")
+    except subprocess.CalledProcessError as e:
+        last = (e.stderr or "").strip().splitlines()
+        detail = f" — {last[-1]}" if last else ""
+        raise SystemExit(f"aiv-beats: ffmpeg could not decode {path}{detail}"
+                         " (aiv-beats needs a track with an audio stream, not the picture)")
     finally:
         os.unlink(tmp_path)
 
@@ -218,7 +224,9 @@ def main() -> None:
 
     if args.bpm:
         bpm, phase = args.bpm, args.phase % (60.0 / args.bpm)
-        score = pulse_score(onsets, fps, bpm, phase)
+        # with a hand-set tempo there is no coherence fit; report the grid's pulse sum
+        peaks = peak_times(onsets, fps)
+        score = coherence(peaks, 60.0 / bpm)[0] if len(peaks) > 8 else 0.0
     else:
         score, bpm, phase = fit(onsets, fps, duration)
 
@@ -243,8 +251,9 @@ def main() -> None:
         print(f"  …     {phase + steps * n * bar:7.3f} s (last)")
 
     if args.sections:
+        found = sections(samples)
         print("\nlikely section changes (seconds):")
-        print("  " + "  ".join(f"{t}" for t in sections(samples)) or "  none found")
+        print("  " + "  ".join(str(t) for t in found) if found else "  none found")
 
     if not args.no_write:
         with open("beats.conf", "w") as f:

@@ -9,10 +9,16 @@ new setting is read the same way by the shell builds and the python builders.
     cap = float(conf("cap", 3.5))
 """
 import os
+import re
 
 
 def conf(key, default=""):
-    """Value of `key=` in ./build.conf, or default. Blank lines and # are ignored."""
+    """Value of `key=` in ./build.conf, or default.
+
+    Blank lines and `#` comments are ignored, and so is a trailing ` # …` on a value:
+    `punch=0.85   # why` has to read as 0.85, which is how lib/common.sh's aiv_conf
+    reads the same file.
+    """
     try:
         with open("build.conf") as f:
             for line in f:
@@ -21,7 +27,7 @@ def conf(key, default=""):
                     continue
                 k, v = line.split("=", 1)
                 if k.strip() == key:
-                    return v.strip()
+                    return re.sub(r"\s+#.*$", "", v).strip()
     except FileNotFoundError:
         pass
     return default

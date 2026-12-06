@@ -64,5 +64,7 @@ echo "profile   $profile"
 [ -n "$plugin" ] && echo "plugin    $plugin"
 echo "scripts   $scripts"
 printf 'commands  '
-ls "$scripts" | tr '\n' ' '
+for f in "$scripts"/*; do
+  [ -f "$f" ] && printf '%s ' "$(basename "$f")"
+done
 echo

@@ -51,7 +51,7 @@ echo "== plan"
 "$AIV_PY" "$AIV_TOOLS/plan.py" | tee -a logs/build.log
 if [ "$CHECK" = "1" ]; then
   echo "-- check only: nothing encoded"
-  column -t -s $'\t' segs.plan.tsv | sed -n '1,12p'
+  awk -F'\t' '{printf "%-6s %-10s %5s frames  %s\n", $5, $1, $3, ($4==1?"punch":"full")}' segs.plan.tsv | head -12
   exit 0
 fi
 

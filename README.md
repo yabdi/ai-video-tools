@@ -9,7 +9,7 @@ tree `~/my-ai-video`. This repo is versioned; the working tree is data.
 ## Install
 
 ```bash
-git clone <this repo> ai-video-tools && cd ai-video-tools
+git clone https://github.com/yabdi/ai-video-tools ai-video-tools && cd ai-video-tools
 python3 -m venv .venv && .venv/bin/python -m pip install -r requirements.txt
 ./install.sh          # checks what is missing, then links the 37 aiv-* commands
 ```
@@ -309,6 +309,11 @@ Generation is the same `aiv-generate` as everywhere else: `aiv-render <shot>` fo
 take, `aiv-render-all` for the pool (default 8 in flight, resumable, per-take retry, and a
 duration probe on every file that lands — a truncated take is the failure a frame sheet
 does not show).
+
+The continuity gate works here too, because it reads the cast and the cut table rather
+than the drama's naming: with a `cast.tsv` (role, display, plate) and the `cuts.tsv` the
+build writes, `aiv-qa-tool --scene . --all --no-vision` re-identifies faces against the
+plates and flags a duplicate or a stranger per shot — free, local, no model call.
 
 ## Adding an episode
 

@@ -112,6 +112,39 @@ def cast_names():
                 return names
     return []
 
+
+def cast_plates(scene) -> dict[str, tuple[str, Path]]:
+    """role -> (display name, plate image).
+
+    `cast.tsv` when the project has one (role, display, plate — the same file
+    `aiv-render` and the prompts read), otherwise the two plates this gate was born
+    on. Generalised 2026-12-06 so a lane that is not the drama series can use it: the
+    music lane has seven people and no sal/mina. A role whose plate is missing is
+    skipped rather than guessed.
+    """
+    out: dict[str, tuple[str, Path]] = {}
+    p = scene.root / "cast.tsv"
+    if p.exists():
+        for line in p.read_text().splitlines():
+            line = line.strip()
+            if not line or line.startswith("#"):
+                continue
+            parts = [x.strip() for x in line.split("\t")]
+            if len(parts) < 3:
+                continue
+            role, display, plate = parts[0], parts[1] or parts[0], parts[2]
+            path = scene.root / plate
+            if path.exists():
+                out[role] = (display, path)
+        if out:
+            return out
+    for name in ("sal", "mina"):
+        path = scene.root / "samples" / f"{name}_flat.jpg"
+        if path.exists():
+            out[name] = (name.title(), path)
+    return out
+
+
 def run(cmd: list[str], **kw) -> subprocess.CompletedProcess:
     return subprocess.run(cmd, capture_output=True, text=True, **kw)
 
@@ -164,9 +197,33 @@ class Scene:
                 shot, start, length = line.split("\t")
                 out.append({"shot": shot, "start": float(start), "length": float(length)})
             return out
+        # music lane: cuts.tsv is (shot, start frame, frames), at build.conf fps
+        p = self.root / "cuts.tsv"
+        if p.exists():
+            fps = 30.0
+            conf = self.root / "build.conf"
+            if conf.exists():
+                for line in conf.read_text().splitlines():
+                    if line.startswith("fps="):
+                        try:
+                            fps = float(line.split("=", 1)[1].split("#")[0].strip())
+                        except ValueError:
+                            pass
+            out = []
+            for line in p.read_text().splitlines():
+                if not line.strip() or line.startswith("#"):
+                    continue
+                shot, start, frames = line.split("\t")[:3]
+                out.append({"shot": shot, "start": int(start) / fps,
+                            "length": int(frames) / fps})
+            return out
         # fixed-grid scenes: accumulate from shots.txt
+        shots = self.root / "shots.txt"
+        if not shots.exists():
+            raise SystemExit(f"{self.root}: no beats.tsv, cuts.tsv or shots.txt — "
+                             f"nothing describes the shots")
         out, t = [], 0.0
-        for line in (self.root / "shots.txt").read_text().splitlines():
+        for line in shots.read_text().splitlines():
             m = re.search(r"file '(.*)'", line)
             if not m:
                 continue
@@ -342,13 +399,13 @@ def face_lane(scene: Scene, frames: dict[str, list[Path]]) -> list[dict]:
             return []
         return [(f.normed_embedding, f.bbox, float(f.det_score)) for f in app.get(img)]
 
-    refs = {}
-    for name in ("sal", "mina"):
-        p = scene.root / "samples" / f"{name}_flat.jpg"
-        if p.exists():
-            e = embeddings(p)
-            if e:
-                refs[name] = max(e, key=lambda t: (t[1][2] - t[1][0]) * (t[1][3] - t[1][1]))[0]
+    plates = cast_plates(scene)
+    refs, label = {}, {}
+    for role, (display, path) in plates.items():
+        e = embeddings(path)
+        if e:
+            refs[role] = max(e, key=lambda t: (t[1][2] - t[1][0]) * (t[1][3] - t[1][1]))[0]
+            label[role] = display
     if not refs:
         return []
 
@@ -370,13 +427,20 @@ def face_lane(scene: Scene, frames: dict[str, list[Path]]) -> list[dict]:
                       if sum(1 for e, _b, _d in es if assign(e) == name) >= 2)
             if dup:
                 out.append(dict(shot=shot, lane="cv", severity="critical", type="duplicate-person",
-                                what=f"two or more faces assigned to {name.title()} in {dup} frame(s) — "
+                                what=f"two or more faces assigned to {label[name]} in {dup} frame(s) — "
                                      f"the character is on screen twice",
-                                fix="re-shoot the beat; state ONE <character> and take the second body out"))
+                                fix=f"re-shoot the beat; state ONE {label[name]} and take the second body out"))
         strangers = sum(1 for es in per_frame for e, _b, _d in es if assign(e) is None)
-        if strangers:
+        # A prompt that asks for a crowd is asking for strangers: the music lane's street
+        # and rooftop shots always have guests behind the family, and a "stranger" row per
+        # crowd shot buries the rows that matter. Only flag it when the shot is meant to
+        # hold the cast alone.
+        crowdy = re.search(r"crowd|guest|well-wisher|onlooker|background people|extras",
+                           scene.prompt(shot).lower())
+        if strangers and not crowdy:
             out.append(dict(shot=shot, lane="cv", severity="low", type="uncast-face",
-                            what=f"{strangers} detected face(s) match neither Sal nor Mina",
+                            what=f"{strangers} detected face(s) match none of the cast "
+                                 f"({', '.join(sorted(label.values()))})",
                             fix="if a second role is meant to be in frame, give it a reference image"))
     return out
 
@@ -391,11 +455,10 @@ def build_refs(scene: Scene, shot: str, text: str) -> tuple[list[Path], str]:
     if plate:
         refs.append(plate)
         labeled.append(("Image 1", "the locked location plate"))
-    for name in ("sal", "mina"):
-        p = scene.root / "samples" / f"{name}_flat.jpg"
-        if p.exists() and name.lower() in text.lower():
-            refs.append(p)
-            labeled.append((f"Image {len(refs)}", f"{name.title()} reference"))
+    for role, (display, path) in cast_plates(scene).items():
+        if role.lower() in text.lower() or display.lower() in text.lower():
+            refs.append(path)
+            labeled.append((f"Image {len(refs)}", f"{display} reference"))
     if len(refs) > 1:
         names = ", ".join(f"{a} is {b}" for a, b in labeled[1:])
     return refs, (f"{names}." if names else "")

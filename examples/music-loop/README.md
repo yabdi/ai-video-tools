@@ -37,3 +37,5 @@ checkout stays small: run the script once after cloning.
 * `build.conf` `song=` — point it at a real track, run `aiv-beats`, and read the coherence
   it prints. Below about 0.15 the tempo is a guess: set `bpm=` and `phase=` by hand.
 * `clips/` — drop in takes rendered with `aiv-render` / `aiv-render-all`, one per shot id.
+* `cast.tsv` (optional) — `role TAB display name TAB plate`; `aiv-qa-tool` uses it to
+  re-identify faces per shot. Without it the gate only lints and checks frame jumps.

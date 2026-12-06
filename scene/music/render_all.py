@@ -127,6 +127,12 @@ def main():
         print(f"{len(todo)} to render at {resolution} {ratio}")
         return
 
+    missing_prompts = [s for s in todo if not os.path.exists(f"prompts/{s}.txt")]
+    if missing_prompts:
+        for s in missing_prompts:
+            print(f"render-all: no prompts/{s}.txt", file=sys.stderr)
+        sys.exit(f"render-all: {len(missing_prompts)} shot(s) have no prompt — nothing queued")
+
     if not todo:
         print("render-all: every take is present and long enough")
         return
